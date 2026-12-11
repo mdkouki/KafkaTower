@@ -4,7 +4,7 @@ import com.embabel.agent.api.annotation.LlmTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.MissingNode;
-import com.lynra.kafkatower.collections.CollectionPresenter;
+import com.lynra.kafkatower.offload.ListPresenter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,9 +33,9 @@ public class PromQlQueryTools {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final PromQlClient client;
-    private final CollectionPresenter presenter;
+    private final ListPresenter presenter;
 
-    public PromQlQueryTools(PromQlClient client, CollectionPresenter presenter) {
+    public PromQlQueryTools(PromQlClient client, ListPresenter presenter) {
         this.client = client;
         this.presenter = presenter;
     }
@@ -43,8 +43,7 @@ public class PromQlQueryTools {
     @LlmTool(name = METRICS_TOOL, description = """
             Discover metric names. Returns the names matching a case-insensitive regular
             expression. Use the narrowest pattern that covers the question,
-            e.g. "kminion_kafka_consumer_group.*lag". More than 5 names come back as a snippet
-            with a collection key for the bulkOperation tool.
+            e.g. "kminion_kafka_consumer_group.*lag".
             Parameter match: regular expression to match metric names against; empty for all.
             """)
     public String metrics(String match) {
@@ -68,8 +67,7 @@ public class PromQlQueryTools {
     }
 
     @LlmTool(name = QUERY_TOOL, description = """
-            Run an instant PromQL query. Returns the result type and the series found; more than
-            5 series come back as a snippet with a collection key for the bulkOperation tool.
+            Run an instant PromQL query. Returns the result type and the series found.
             This is the default way to read a metric. For a trend over time use query_range.
             Parameter query: the PromQL expression.
             Parameter time: evaluation timestamp (RFC3339 or unix seconds); empty for now.
@@ -80,8 +78,7 @@ public class PromQlQueryTools {
 
     @LlmTool(name = QUERY_RANGE_TOOL, description = """
             Run a PromQL range query. Returns the result type and the series found, each with its
-            samples; more than 5 series come back as a snippet with a collection key for the
-            bulkOperation tool.
+            samples.
             Use only when a trend or history is explicitly requested.
             Parameter query: the PromQL expression.
             Parameter start: range start (RFC3339 or unix seconds).
@@ -94,8 +91,7 @@ public class PromQlQueryTools {
     }
 
     @LlmTool(name = LABELS_TOOL, description = """
-            List label names. More than 5 come back as a snippet with a collection key for the
-            bulkOperation tool.
+            List label names.
             Parameter match: optional series selector restricting the labels returned; empty for all.
             """)
     public String labels(String match) {
@@ -103,8 +99,7 @@ public class PromQlQueryTools {
     }
 
     @LlmTool(name = LABEL_VALUES_TOOL, description = """
-            List the values of one label. More than 5 come back as a snippet with a collection key
-            for the bulkOperation tool.
+            List the values of one label.
             Parameter label: label name, e.g. "topic".
             Parameter match: optional series selector restricting the values returned; empty for all.
             """)

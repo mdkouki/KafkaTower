@@ -3,33 +3,33 @@
   themes: false;
 }
 
-/* daisyUI colours mapped onto the app's own tokens (see :root below), so daisyUI components
-   look native. */
+/* Single source of truth for the palette. :root below aliases these names instead of
+   redefining them, so daisyUI components and app styles can never drift apart. */
 @plugin "daisyui/theme" {
   name: "kafkatower";
   default: true;
   prefersdark: true;
   color-scheme: dark;
-  --color-base-100: #12161f;
-  --color-base-200: #0e1119;
-  --color-base-300: #232a38;
-  --color-base-content: #eef1f7;
+  --color-base-100: #0d121c;
+  --color-base-200: #090d15;
+  --color-base-300: #1c2638;
+  --color-base-content: #eef2fb;
   --color-primary: #22d3ee;
-  --color-primary-content: #04222a;
-  --color-secondary: #a78bfa;
-  --color-secondary-content: #140b2e;
+  --color-primary-content: #04141a;
+  --color-secondary: #8b7cff;
+  --color-secondary-content: #120b33;
   --color-accent: #22d3ee;
-  --color-accent-content: #04222a;
-  --color-neutral: #1a1f2b;
-  --color-neutral-content: #eef1f7;
-  --color-info: #a78bfa;
-  --color-info-content: #140b2e;
-  --color-success: #2dd4bf;
-  --color-success-content: #04201c;
-  --color-warning: #f5a623;
-  --color-warning-content: #2b1a00;
-  --color-error: #f87171;
-  --color-error-content: #2d0a0a;
+  --color-accent-content: #04141a;
+  --color-neutral: #131a27;
+  --color-neutral-content: #eef2fb;
+  --color-info: #8b7cff;
+  --color-info-content: #120b33;
+  --color-success: #4ade80;
+  --color-success-content: #04200f;
+  --color-warning: #fbbf24;
+  --color-warning-content: #2b1d00;
+  --color-error: #fb7185;
+  --color-error-content: #2d0a10;
   --radius-selector: 0.5rem;
   --radius-field: 0.375rem;
   --radius-box: 0.625rem;
@@ -49,36 +49,46 @@
   color-scheme: dark;
 
   /* Surfaces — one dark system used everywhere, no light/dark toggle. */
-  --color-bg: #0a0d12;
-  --color-surface: #12161f;
-  --color-surface-hover: #1a1f2b;
-  --color-surface-sunken: #0e1119;
-  --color-border: #232a38;
-  --color-border-strong: #2f3849;
+  --color-bg: #070a10;
+  --color-surface: var(--color-base-100);
+  --color-surface-raised: #131a27;
+  --color-surface-hover: #182133;
+  --color-surface-sunken: var(--color-base-200);
+  --color-border: var(--color-base-300);
+  --color-border-strong: #2a3750;
 
-  /* Text */
-  --color-text-primary: #eef1f7;
-  --color-text-secondary: #a3adc2;
-  --color-text-muted: #6b7688;
+  /* Text. Muted is ~6:1 on --color-surface (WCAG AA needs 4.5:1 for small text). */
+  --color-text-primary: var(--color-base-content);
+  --color-text-secondary: #aab4c8;
+  --color-text-muted: #8793a8;
 
-  /* One calm accent (cyan/teal) — carries the product's existing identity without the neon glow. */
-  --color-accent: #22d3ee;
+  /* Accent: electric cyan marks selection, focus and live state. Violet is the secondary
+     data colour. Both come from the daisyUI theme above. */
   --color-accent-hover: #67e3f5;
-  --color-accent-light: rgba(34, 211, 238, 0.12);
+  --color-accent-light: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  --color-accent-2: var(--color-secondary);
+  --color-on-accent: var(--color-primary-content);
   --gradient-accent: linear-gradient(135deg, #22d3ee 0%, #0ea5b7 100%);
 
-  /* Semantic status colors — mapped identically to the previous HUD theme so operators
-     don't have to relearn anything (stable/teal, warning/amber, alert/red). */
-  --color-success: #2dd4bf;
-  --color-warning: #f5a623;
-  --color-danger: #f87171;
-  --color-info: #a78bfa;
+  /* Status colours (stable/green, warning/amber, alert/rose). Green is deliberately far
+     from the cyan accent so "selected" and "healthy" never look alike. */
+  --color-danger: var(--color-error);
+  --color-success-soft: color-mix(in srgb, var(--color-success) 12%, transparent);
+  --color-warning-soft: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  --color-danger-soft: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  --color-danger-border: color-mix(in srgb, var(--color-danger) 32%, transparent);
 
   /* Elevation */
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
   --shadow-md: 0 4px 10px -2px rgba(0, 0, 0, 0.45), 0 2px 4px -2px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 16px 32px -8px rgba(0, 0, 0, 0.55), 0 4px 10px -4px rgba(0, 0, 0, 0.4);
-  --shadow-glow: 0 0 0 1px rgba(34, 211, 238, 0.35), 0 4px 16px -4px rgba(34, 211, 238, 0.3);
+  --highlight-top: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  /* Glow is a signal, not decoration: only selection, focus and live state use it. */
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--color-accent) 45%, transparent),
+                 0 0 24px -6px color-mix(in srgb, var(--color-accent) 55%, transparent);
+
+  --focus-ring: 2px solid var(--color-accent);
+  --focus-ring-offset: 2px;
 
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -86,9 +96,15 @@
   --radius-full: 9999px;
 
   /* Floating/overlay glass */
-  --glass-bg: rgba(18, 22, 31, 0.82);
+  --glass-bg: rgba(13, 18, 28, 0.82);
   --glass-border: rgba(148, 163, 184, 0.14);
   --glass-blur: 14px;
+  --scrim: rgba(4, 6, 10, 0.6);
+
+  /* Stacking order, lowest to highest. */
+  --z-chat: 100;
+  --z-overlay: 200;
+  --z-lightbox: 300;
 
   /* Motion — every component-level transition/spring reads these so reduced-motion
      can be honored from one place. */
@@ -96,10 +112,11 @@
   --duration-fast: 140ms;
   --duration-base: 220ms;
 
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
   font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -109,12 +126,28 @@
   }
 }
 
+/* Rubber-band suppression only for mouse-first devices; touch keeps pull-to-refresh. */
+@media (pointer: fine) {
+  html { overscroll-behavior: none; }
+}
+
 html, body, #app {
   height: 100%;
   width: 100%;
   overflow: hidden;
   background: var(--color-bg);
   color: var(--color-text-primary);
+}
+
+button, a, input, select, textarea, [role="tab"], [role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* One focus ring for every control. Component styles must not override it with outline: none. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 
 ::selection {
@@ -136,4 +169,50 @@ html, body, #app {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-text-muted);
+}
+
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: var(--z-lightbox);
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+.skip-link:focus-visible {
+  transform: none;
+}
+
+/* Scroll-contained surface for drawers, dialogs and lists nested in the page. */
+.contain-scroll {
+  overscroll-behavior: contain;
+}
+
+/* Pulsing "live" indicator; animates transform/opacity only and is static under reduced motion. */
+@keyframes live-pulse {
+  from { transform: scale(1); opacity: 0.7; }
+  to { transform: scale(2.6); opacity: 0; }
+}
+.live-dot {
+  position: relative;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: var(--color-success);
+}
+.live-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-success);
+  animation: live-pulse 2.4s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot::after { animation: none; opacity: 0; }
 }

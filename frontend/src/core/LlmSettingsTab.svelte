@@ -1,6 +1,8 @@
 <script>
   import { createEventDispatcher, onMount } from 'svelte';
   import { loadSettings, saveSettings } from './settingsApi.js';
+  import StateBlock from './StateBlock.svelte';
+  import SettingsSaveButton from './SettingsSaveButton.svelte';
 
   export let busy = false;
   const dispatch = createEventDispatcher();
@@ -49,7 +51,7 @@
 </script>
 
 {#if loading}
-  <div class="loading-state"><div class="spinner"></div></div>
+  <StateBlock kind="loading" title="Loading settings…" inline />
 {:else}
   <div class="settings-form">
     <p class="section-hint">The LLM endpoint used by the AI agents. Saving first checks that the endpoint accepts the key and serves the model, then restarts the application context (a few seconds).</p>
@@ -57,25 +59,21 @@
     <div class="field">
       <label for="llm-api-key">API Key</label>
       {#if apiKeySet}<p class="current-value">Current: <code>{apiKeyMasked}</code></p>{/if}
-      <input id="llm-api-key" type="password" autocomplete="new-password"
+      <input id="llm-api-key" name="llmApiKey" type="password" autocomplete="new-password" spellcheck="false"
         placeholder={apiKeySet ? 'Enter new key to replace…' : 'Enter API key…'} bind:value={apiKey} />
     </div>
     <div class="field">
       <label for="llm-base-url">Base URL</label>
-      <input id="llm-base-url" type="text" placeholder="https://api.example.com/v1" bind:value={baseUrl} />
+      <input id="llm-base-url" name="llmBaseUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.example.com/v1…" bind:value={baseUrl} />
     </div>
     <div class="field">
       <label for="llm-model">Model</label>
-      <input id="llm-model" type="text" placeholder="mistral-medium-2508" bind:value={model} />
+      <input id="llm-model" name="llmModel" type="text" autocomplete="off" spellcheck="false" placeholder="mistral-medium-2508…" bind:value={model} />
     </div>
 
-    {#if error}<p class="msg error">{error}</p>{/if}
-    {#if successNote}<p class="msg success">{successNote}</p>{/if}
+    {#if error}<p class="msg error" role="alert">{error}</p>{/if}
+    {#if successNote}<p class="msg success" role="status">{successNote}</p>{/if}
 
-    <div class="actions">
-      <button class="btn-save" on:click={handleSave} disabled={saving || busy}>
-        {saving ? 'Verifying…' : 'Verify & save'}
-      </button>
-    </div>
+    <SettingsSaveButton {saving} disabled={busy} label="Verify & Save LLM Settings" busyLabel="Verifying…" on:click={handleSave} />
   </div>
 {/if}

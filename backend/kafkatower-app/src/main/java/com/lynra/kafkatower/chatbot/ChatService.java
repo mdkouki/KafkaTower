@@ -15,6 +15,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.FluxSink;
 import reactor.core.scheduler.Schedulers;
 
 import java.util.*;
@@ -32,13 +33,16 @@ public class ChatService {
 
     private final AgentPlatform agentPlatform;
     private final AsyncPromptClassifier promptClassifier;
+    private final ChatConcurrencyLimiter concurrencyLimiter;
     // keyed by userId:sessionId
     private final Map<String, Deque<ConversationTurn>> sessionHistory = new ConcurrentHashMap<>();
     private volatile Agent kafkaInspectorAgent;
 
-    public ChatService(AgentPlatform agentPlatform, AsyncPromptClassifier promptClassifier) {
+    public ChatService(AgentPlatform agentPlatform, AsyncPromptClassifier promptClassifier,
+                       ChatConcurrencyLimiter concurrencyLimiter) {
         this.agentPlatform = agentPlatform;
         this.promptClassifier = promptClassifier;
+        this.concurrencyLimiter = concurrencyLimiter;
     }
 
     // Opportunistic warm-up: deployment and this listener both fire on ContextRefreshedEvent in no
@@ -81,39 +85,51 @@ public class ChatService {
         promptClassifier.classifyAsync(message, userId);
 
         return Flux.<String>create(sink -> {
-            // Embabel dispatches lifecycle events only to AgenticEventListener beans, so nothing is
-            // attached to ProcessOptions; the status listener scopes itself to this request via a
-            // ThreadLocal, bracketed by register/clear around the synchronous run() below.
-            AgentStatusEventListener.register(sink::next);
-
-            // KafkaInspector suppresses TokenStreamSink forwarding for the whole request, so in practice
-            // nothing streams here and the fallback below sends the final answer as one chunk.
-            AtomicBoolean tokenStreamed = new AtomicBoolean(false);
-            TokenStreamSink.register(token -> {
-                tokenStreamed.set(true);
-                sink.next(token);
-            });
-            try {
-                AgentProcess process = agentPlatform.createAgentProcessFrom(
-                        agent(), ProcessOptions.DEFAULT, new UserMessage(messageWithHistory));
-                process.run();
-                // resultOfType throws if the process produced no AgentAnswer, after logging the
-                // blackboard content so the failure stays diagnosable.
-                AgentAnswer answer = AgentResultLogger.resultOfType(process, AgentAnswer.class, "root");
-                String answerText = answer.text();
-                saveToHistory(contextId, message, answerText);
-                if (!tokenStreamed.get()) {
-                    sink.next(answerText);
-                }
-            } catch (Exception e) {
+            try (ChatConcurrencyLimiter.Permit ignored = concurrencyLimiter.acquire()) {
+                runProcess(sink, contextId, message, messageWithHistory);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (ChatConcurrencyLimiter.AssistantBusyException e) {
                 sink.error(e);
-                return;
-            } finally {
-                TokenStreamSink.clear();
-                AgentStatusEventListener.clear();
             }
-            sink.complete();
         }).subscribeOn(Schedulers.boundedElastic());
+    }
+
+    private void runProcess(FluxSink<String> sink, String contextId, String message, String messageWithHistory) {
+        // Embabel dispatches lifecycle events only to AgenticEventListener beans, so nothing is
+        // attached to ProcessOptions; the status listener scopes itself to this request via a
+        // ThreadLocal, bracketed by register/clear around the synchronous run() below.
+        AgentStatusEventListener.register(sink::next);
+
+        // KafkaInspector suppresses TokenStreamSink forwarding for the whole request, so in practice
+        // nothing streams here and the fallback below sends the final answer as one chunk.
+        AtomicBoolean tokenStreamed = new AtomicBoolean(false);
+        TokenStreamSink.register(token -> {
+            tokenStreamed.set(true);
+            sink.next(token);
+        });
+        try {
+            AgentProcess process = agentPlatform.createAgentProcessFrom(
+                    agent(), ProcessOptions.DEFAULT, new UserMessage(messageWithHistory));
+            // The client went away: no further action of this request is worth an LLM call.
+            sink.onCancel(process::kill);
+            process.run();
+            // resultOfType throws if the process produced no AgentAnswer, after logging the
+            // blackboard content so the failure stays diagnosable.
+            AgentAnswer answer = AgentResultLogger.resultOfType(process, AgentAnswer.class, "root");
+            String answerText = answer.text();
+            saveToHistory(contextId, message, answerText);
+            if (!tokenStreamed.get()) {
+                sink.next(answerText);
+            }
+        } catch (Exception e) {
+            sink.error(e);
+            return;
+        } finally {
+            TokenStreamSink.clear();
+            AgentStatusEventListener.clear();
+        }
+        sink.complete();
     }
 
     private String buildMessageWithHistory(String contextId, String message) {

@@ -36,7 +36,7 @@ class ChatServiceTest {
                 .thenReturn(new AgentAnswer("Test answer"));
 
         promptClassifier = mock(AsyncPromptClassifier.class);
-        chatService = new ChatService(agentPlatform, promptClassifier);
+        chatService = new ChatService(agentPlatform, promptClassifier, new ChatConcurrencyLimiter(2, 1));
         chatService.init();
     }
 
@@ -90,5 +90,51 @@ class ChatServiceTest {
         Flux<String> result = chatService.askAgent("session-123", "test");
         assertNotNull(result);
         assertTrue(result instanceof Flux);
+    }
+
+    @Test
+    void aClientThatGoesAwayKillsTheAgentProcess() throws Exception {
+        java.util.concurrent.CountDownLatch running = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        when(agentProcess.run()).thenAnswer(call -> {
+            running.countDown();
+            release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            return agentProcess;
+        });
+
+        reactor.core.Disposable subscription = chatService.askAgent("session-cancel", "slow question").subscribe();
+        assertTrue(running.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        subscription.dispose();
+        release.countDown();
+
+        verify(agentProcess, timeout(2_000)).kill();
+    }
+
+    @Test
+    void aFinishedChatDoesNotKillItsProcess() {
+        chatService.askAgent("session-done", "test").blockLast();
+
+        verify(agentProcess, never()).kill();
+    }
+
+    @Test
+    void aChatThatFindsNoFreePlaceIsRefusedAsBusy() throws Exception {
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch bothRunning = new java.util.concurrent.CountDownLatch(2);
+        when(agentProcess.run()).thenAnswer(call -> {
+            bothRunning.countDown();
+            release.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            return agentProcess;
+        });
+        reactor.core.Disposable first = chatService.askAgent("busy-1", "q").subscribe();
+        reactor.core.Disposable second = chatService.askAgent("busy-2", "q").subscribe();
+        assertTrue(bothRunning.await(5, java.util.concurrent.TimeUnit.SECONDS));
+
+        Throwable refused = assertThrows(RuntimeException.class, () -> chatService.askAgent("busy-3", "q").blockLast());
+
+        assertInstanceOf(ChatConcurrencyLimiter.AssistantBusyException.class, refused.getCause() != null ? refused.getCause() : refused);
+        release.countDown();
+        first.dispose();
+        second.dispose();
     }
 }

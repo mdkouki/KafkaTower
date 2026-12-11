@@ -2,6 +2,7 @@ package com.lynra.kafkatower.config;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.lynra.kafkatower.crypto.SecretCipher;
 import com.lynra.kafkatower.model.AdminSetting;
 import com.lynra.kafkatower.repository.AdminSettingRepository;
 import org.springframework.stereotype.Component;
@@ -37,6 +38,20 @@ public class AdminSettingsStore {
 
     public void write(String section, Object value) {
         repo.save(new AdminSetting(section, toJson(value)));
+    }
+
+    /** Re-saves a section whose stored payload still holds plaintext secrets; true when it did. */
+    public boolean encryptLegacySecrets(String section, Class<?> type) {
+        return repo.findById(section).map(AdminSetting::getPayload)
+                .filter(raw -> encryptedCount(toJson(parse(raw, type))) > encryptedCount(raw))
+                .map(raw -> {
+                    write(section, parse(raw, type));
+                    return true;
+                }).orElse(false);
+    }
+
+    private static long encryptedCount(String json) {
+        return json.split(java.util.regex.Pattern.quote(SecretCipher.PREFIX), -1).length - 1L;
     }
 
     public static <T> T parse(String json, Class<T> type) {

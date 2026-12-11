@@ -8,6 +8,10 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [tailwindcss(), svelte()],
+    test: {
+      environment: 'jsdom',
+      include: ['src/**/*.test.js']
+    },
     server: {
       proxy: {
         '/api': {

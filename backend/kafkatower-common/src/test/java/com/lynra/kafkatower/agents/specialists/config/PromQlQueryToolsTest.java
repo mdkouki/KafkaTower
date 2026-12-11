@@ -1,8 +1,10 @@
 package com.lynra.kafkatower.agents.specialists.config;
 
 import com.embabel.agent.api.annotation.LlmTool;
-import com.lynra.kafkatower.collections.CollectionPresenter;
-import com.lynra.kafkatower.collections.CollectionStore;
+import com.lynra.kafkatower.offload.collections.OffloadRecorder;
+import com.lynra.kafkatower.offload.presentation.OffloadingListPresenter;
+import com.lynra.kafkatower.offload.collections.CollectionStore;
+import com.lynra.kafkatower.offload.collections.InMemoryCollectionStore;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,8 +42,8 @@ class PromQlQueryToolsTest {
         server.stop(0);
     }
 
-    private static CollectionPresenter presenter() {
-        return new CollectionPresenter(new CollectionStore(600, 200_000), 5);
+    private static OffloadingListPresenter presenter() {
+        return new OffloadingListPresenter(new InMemoryCollectionStore(600, 200_000), new OffloadRecorder(), 5);
     }
 
     private PromQlQueryTools tools() {
@@ -56,9 +58,14 @@ class PromQlQueryToolsTest {
     void longLabelListsComeBackAsASnippetWithACollectionKey() {
         body = "{\"status\":\"success\",\"data\":[\"a\",\"b\",\"c\",\"d\",\"e\",\"f\",\"g\"]}";
 
-        String result = tools().labels("");
+        OffloadRecorder recorder = new OffloadRecorder();
+        PromQlQueryTools queryTools = new PromQlQueryTools(new PromQlClient(url(), "", "", "", ""),
+                new OffloadingListPresenter(new InMemoryCollectionStore(600, 200_000), recorder, 5));
 
-        assertThat(result).contains("Label names (7):").contains("2 more not shown").containsPattern("(?i)collection key: [0-9a-f]+");
+        OffloadRecorder.Captured<String> captured = recorder.capture(() -> queryTools.labels(""));
+
+        assertThat(captured.result()).contains("Label names (7):").contains("2 more not shown")
+                .contains("Collection key: " + captured.recording().offloaded().get(0).key().value());
     }
 
     @Test

@@ -60,7 +60,12 @@ public class AgentSkills implements DisposableBean {
      * and description and reads what it needs on demand.
      */
     public Skills reference(String... skillNames) {
-        return references.computeIfAbsent(List.of(skillNames), this::buildReference);
+        return reference(List.of(skillNames));
+    }
+
+    /** Same as {@link #reference(String...)} for a prepared list of skills. */
+    public Skills reference(List<String> skillNames) {
+        return references.computeIfAbsent(List.copyOf(skillNames), this::buildReference);
     }
 
     /**

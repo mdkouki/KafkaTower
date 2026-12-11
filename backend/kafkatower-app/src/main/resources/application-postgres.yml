@@ -1,0 +1,15 @@
+# PostgreSQL instead of the default file-based H2. Activate with --spring.profiles.active=postgres
+# (or SPRING_PROFILES_ACTIVE=postgres). The defaults match the postgres service in compose.yml.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/kafkatower}
+    username: ${DB_USER:kafkatower}
+    password: ${DB_PASSWORD:kafkatower}
+  h2:
+    console:
+      enabled: false
+
+# Production: the key comes from KAFKATOWER_ENCRYPTION_KEY, never from a generated file.
+kafkatower:
+  encryption:
+    dev-key-file:

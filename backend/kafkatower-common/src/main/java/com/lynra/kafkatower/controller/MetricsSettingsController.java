@@ -14,6 +14,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import static com.lynra.kafkatower.controller.SettingsSecrets.isSet;
+import static com.lynra.kafkatower.controller.SettingsSecrets.keepOrReplace;
+import static com.lynra.kafkatower.controller.SettingsSecrets.nz;
+
 @RestController
 @RequestMapping("/api/admin/settings/metrics")
 public class MetricsSettingsController {
@@ -39,7 +43,7 @@ public class MetricsSettingsController {
     @GetMapping
     public MetricsResponse get() {
         MetricsSettings m = current();
-        return new MetricsResponse(nz(m.url()), set(m.token()), nz(m.username()), set(m.password()), nz(m.tenant()));
+        return new MetricsResponse(nz(m.url()), isSet(m.token()), nz(m.username()), isSet(m.password()), nz(m.tenant()));
     }
 
     @PutMapping
@@ -50,9 +54,9 @@ public class MetricsSettingsController {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "The metrics URL is required.");
         }
         MetricsSettings after = new MetricsSettings(url,
-                secret(request.token(), Boolean.TRUE.equals(request.clearToken()), before.token()),
+                keepOrReplace(request.token(), Boolean.TRUE.equals(request.clearToken()), before.token()),
                 nz(request.username()).trim(),
-                secret(request.password(), Boolean.TRUE.equals(request.clearPassword()), before.password()),
+                keepOrReplace(request.password(), Boolean.TRUE.equals(request.clearPassword()), before.password()),
                 nz(request.tenant()).trim());
 
         String error = probe(after);
@@ -73,15 +77,6 @@ public class MetricsSettingsController {
     String probe(MetricsSettings m) {
         return new PromQlClient(m.url(), m.token(), m.username(), m.password(), m.tenant()).probe();
     }
-
-    /** Blank keeps the stored secret; the clear flag removes it. */
-    private static String secret(String submitted, boolean clear, String stored) {
-        if (clear) return "";
-        return submitted != null && !submitted.isBlank() ? submitted.trim() : nz(stored);
-    }
-
-    private static String nz(String v) { return v == null ? "" : v; }
-    private static boolean set(String v) { return v != null && !v.isBlank(); }
 
     public record MetricsRequest(String url, String token, Boolean clearToken, String username,
                                  String password, Boolean clearPassword, String tenant) {}

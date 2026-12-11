@@ -5,6 +5,9 @@ import com.lynra.kafkatower.tools.MetricsSkills;
 import com.lynra.kafkatower.utils.AgentSkills;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.stream.Stream;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class KafkaInvestigatorSkillTest {
@@ -17,6 +20,18 @@ class KafkaInvestigatorSkillTest {
                     .startsWith("# Kafka Investigator").contains("## Admin tool usage")
                     .contains("`listTopics`, `listConsumerGroups` need a regex").doesNotContain("## Kafka Investigation Report")
                     .endsWith("Shared guidance.");
+        } finally {
+            agentSkills.destroy();
+        }
+    }
+
+    @Test
+    void theInvestigatorNarrowsWithMetricsBeforeAdminExceptForNamedEntitiesAndCurrentStateQuestions() {
+        AgentSkills agentSkills = new AgentSkills();
+        try {
+            assertThat(agentSkills.systemPrompt(KafkaInvestigator.INVESTIGATOR_SKILL, null))
+                    .contains("## Narrow first, then admin", "skip step 1, admin only")
+                    .doesNotContain("Never query metrics before admin tools");
         } finally {
             agentSkills.destroy();
         }
@@ -36,24 +51,42 @@ class KafkaInvestigatorSkillTest {
     }
 
     @Test
-    void playbooksCatalogAndAdminReferenceAreOfferedOnDemandAndEveryReferenceIsReadable() {
+    void playbooksAndCatalogsAreOfferedOnDemandOnePerKafkaResource() {
         AgentSkills agentSkills = new AgentSkills();
         try {
-            Skills reference = agentSkills.reference(MetricsSkills.INVESTIGATION_PLAYBOOKS, MetricsSkills.CATALOG,
-                    KafkaInvestigator.ADMIN_REFERENCE_SKILL);
+            List<String> offered = Stream.concat(MetricsSkills.PLAYBOOKS.stream(), MetricsSkills.CATALOGS.stream()).toList();
 
-            assertThat(reference.notes()).contains(MetricsSkills.INVESTIGATION_PLAYBOOKS, MetricsSkills.CATALOG,
-                    KafkaInvestigator.ADMIN_REFERENCE_SKILL)
+            Skills reference = agentSkills.reference(offered);
+
+            assertThat(reference.notes()).contains(offered.toArray(String[]::new))
                     .doesNotContain(KafkaInvestigator.INVESTIGATOR_SKILL).doesNotContain(KafkaInvestigator.REPORT_SKILL);
-            for (String playbook : new String[]{"cluster.md", "broker.md", "topic.md", "consumer-group.md",
-                    "principal.md", "failure-patterns.md"}) {
-                assertThat(reference.readResource(MetricsSkills.INVESTIGATION_PLAYBOOKS, "references", playbook))
-                        .startsWith("# Playbook");
-            }
-            for (String file : new String[]{"consumer-group-states.md", "acls.md", "key-configs.md"}) {
-                assertThat(reference.readResource(KafkaInvestigator.ADMIN_REFERENCE_SKILL, "references", file))
-                        .startsWith("# Kafka Admin Reference");
-            }
+        } finally {
+            agentSkills.destroy();
+        }
+    }
+
+    @Test
+    void theConsumerGroupPlaybookCarriesItsOwnStatesAndSymptomsButNoBrokerOrAclAdminCalls() {
+        AgentSkills agentSkills = new AgentSkills();
+        try {
+            String playbook = agentSkills.reference(MetricsSkills.PLAYBOOKS).activate("kafka-playbook-consumer-group");
+
+            assertThat(playbook).contains("describeConsumerGroup", "PreparingRebalance", "## Symptom: consumer lag spike",
+                    "## Symptom: frequent rebalances")
+                    .doesNotContain("describeBrokerConfigs").doesNotContain("listAclsForPrincipal");
+        } finally {
+            agentSkills.destroy();
+        }
+    }
+
+    @Test
+    void thePrincipalPlaybookCarriesTheAclReadingRules() {
+        AgentSkills agentSkills = new AgentSkills();
+        try {
+            String playbook = agentSkills.reference(MetricsSkills.PLAYBOOKS).activate("kafka-playbook-principal");
+
+            assertThat(playbook).contains("DENY beats ALLOW").contains("## Symptom: authorization failures")
+                    .doesNotContain("describeConsumerGroup");
         } finally {
             agentSkills.destroy();
         }

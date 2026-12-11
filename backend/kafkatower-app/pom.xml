@@ -43,6 +43,11 @@
         </dependency>
         <dependency>
             <groupId>com.lynra.kafkatower</groupId>
+            <artifactId>kafkatower-content</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.lynra.kafkatower</groupId>
             <artifactId>kafkatower-log</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -65,4 +70,26 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- Runs OffloadLiveLoadTest, which needs a reachable Kafka cluster, PromQL store and, optionally, OpenSearch:
+             ./build.sh -pl backend/kafkatower-app -am test -Plive-load -Dtest=OffloadLiveLoadTest
+             -Dsurefire.failIfNoSpecifiedTests=false (see the class Javadoc for the settings it reads). -->
+        <profile>
+            <id>live-load</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <systemPropertyVariables>
+                                <offload.live.load>true</offload.live.load>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

@@ -1,6 +1,6 @@
 package com.lynra.kafkatower.agents.specialists.config;
 
-import com.lynra.kafkatower.utils.ToolTruncationAdvice;
+import com.lynra.kafkatower.offload.ToolTruncationAdvice;
 import org.springframework.stereotype.Component;
 
 import java.util.Set;

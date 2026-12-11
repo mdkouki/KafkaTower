@@ -11,6 +11,8 @@ import com.lynra.kafkatower.agents.core.audit.AgentResultLogger;
 import com.lynra.kafkatower.agents.core.specialist.Specialist;
 import com.lynra.kafkatower.agents.core.streaming.TokenStreamSink;
 import org.apache.kafka.clients.admin.AdminClient;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
@@ -27,6 +29,8 @@ import java.util.stream.Collectors;
 @Service
 @EmbabelComponent
 public class SubAgentTools {
+
+    private static final Logger log = LoggerFactory.getLogger(SubAgentTools.class);
 
     private static final String QUESTION_GUIDANCE = """
             Parameter question: a fully self-contained question. This is the ONLY parameter — there is \
@@ -166,7 +170,7 @@ public class SubAgentTools {
         // synthesized response); suppressed() keeps TokenStreamSink.collect() working while dropping
         // per-token forwarding.
         return TokenStreamSink.suppressed(() -> {
-            AgentProcess subProcess = agentPlatform.createAgentProcessFrom(agent, ProcessOptions.DEFAULT, question);
+            AgentProcess subProcess = newSubProcess(agent, question);
             subProcess.run();
             try {
                 // resultOfType throws rather than returning null when the process didn't
@@ -185,6 +189,23 @@ public class SubAgentTools {
                 return noAnswerMessage(agent);
             }
         });
+    }
+
+    /**
+     * A specialist run that has a parent is killed together with it: Embabel's {@code kill()} follows the
+     * parent link, so a chat whose client went away stops after the specialist's current action instead
+     * of running every remaining action and LLM call to the end.
+     */
+    private AgentProcess newSubProcess(Agent agent, Object question) {
+        AgentProcess parent = AgentProcess.get();
+        if (parent == null) {
+            log.debug("No current agent process on this thread: {} runs detached and will not be killed with its chat",
+                    agent.getName());
+            return agentPlatform.createAgentProcessFrom(agent, ProcessOptions.DEFAULT, question);
+        }
+        AgentProcess child = agentPlatform.createChildProcess(agent, parent);
+        child.addObject(question);
+        return child;
     }
 
     private static String noAnswerMessage(Agent agent) {

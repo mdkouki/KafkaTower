@@ -1,7 +1,9 @@
 package com.lynra.kafkatower.tools;
 
-import com.lynra.kafkatower.collections.CollectionPresenter;
-import com.lynra.kafkatower.collections.CollectionStore;
+import com.lynra.kafkatower.offload.presentation.OffloadingListPresenter;
+import com.lynra.kafkatower.offload.collections.CollectionStore;
+import com.lynra.kafkatower.offload.collections.OffloadRecorder;
+import com.lynra.kafkatower.offload.collections.InMemoryCollectionStore;
 import com.lynra.kafkatower.kafka.GroupService;
 import com.lynra.kafkatower.testsupport.AdminClientTestSupport;
 import org.apache.kafka.clients.admin.*;
@@ -18,8 +20,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -35,8 +35,7 @@ class KafkaAdminClientToolsTest {
     @Mock
     private AdminClient adminClient;
 
-    private static final Pattern COLLECTION_KEY = Pattern.compile("[Cc]ollection key: ([0-9a-f]+)");
-
+    private final OffloadRecorder recorder = new OffloadRecorder();
     private CollectionStore store;
     private KafkaAdminClientTools tools;
 
@@ -44,8 +43,8 @@ class KafkaAdminClientToolsTest {
     void setUp() {
         Map<String, AdminClient> kafkaAdminMap = new HashMap<>();
         kafkaAdminMap.put("test-cluster", adminClient);
-        store = new CollectionStore(600, 200_000);
-        tools = new KafkaAdminClientTools(kafkaAdminMap, new GroupService(kafkaAdminMap), new CollectionPresenter(store, 5));
+        store = new InMemoryCollectionStore(600, 200_000);
+        tools = new KafkaAdminClientTools(kafkaAdminMap, new GroupService(kafkaAdminMap), new OffloadingListPresenter(store, recorder, 5));
     }
 
     private void stubDescribeTopic(String topicName, TopicDescription description) {
@@ -54,10 +53,9 @@ class KafkaAdminClientToolsTest {
         when(adminClient.describeTopics(List.of(topicName))).thenReturn(result);
     }
 
-    private static String collectionKey(String output) {
-        Matcher matcher = COLLECTION_KEY.matcher(output);
-        assertThat(matcher.find()).as("collection key in: " + output).isTrue();
-        return matcher.group(1);
+    private List<String> offloadedList(OffloadRecorder.Captured<String> captured) {
+        assertThat(captured.recording().offloaded()).hasSize(1);
+        return store.find(captured.recording().offloaded().get(0).key()).orElseThrow();
     }
 
     @Test
@@ -171,12 +169,12 @@ class KafkaAdminClientToolsTest {
         when(result.names()).thenReturn(completed(names));
         when(adminClient.listTopics()).thenReturn(result);
 
-        String output = tools.listTopics("test-cluster", "^orders\\.");
+        OffloadRecorder.Captured<String> captured = recorder.capture(() -> tools.listTopics("test-cluster", "^orders\\."));
+        String output = captured.result();
 
         assertThat(output).contains("(8):").contains("3 more not shown");
         assertThat(output.lines().filter(line -> line.startsWith("  - "))).hasSize(5);
-        assertThat(store.find(collectionKey(output))).hasValueSatisfying(
-                stored -> assertThat(stored).containsExactlyElementsOf(names.stream().sorted().toList()));
+        assertThat(offloadedList(captured)).containsExactlyElementsOf(names.stream().sorted().toList());
     }
 
     @Test
@@ -200,11 +198,12 @@ class KafkaAdminClientToolsTest {
                 .toList();
         stubDescribeTopic("orders", new TopicDescription("orders", false, partitions));
 
-        String output = tools.describeTopic("test-cluster", "orders");
+        OffloadRecorder.Captured<String> captured = recorder.capture(() -> tools.describeTopic("test-cluster", "orders"));
+        String output = captured.result();
 
         assertThat(output).contains("Topic: orders  partitions: 7  internal: false  under-replicated: 1");
         assertThat(output).contains("Partitions (7):").contains("2 more not shown");
-        List<String> stored = store.find(collectionKey(output)).orElseThrow();
+        List<String> stored = offloadedList(captured);
         assertThat(stored).hasSize(7);
         assertThat(stored.get(3)).isEqualTo("partition 3  leader: 0  replicas: [0,1]  isr: [0]  [UNDER-REPLICATED]");
         assertThat(stored.get(0)).doesNotContain("UNDER-REPLICATED");
@@ -236,11 +235,11 @@ class KafkaAdminClientToolsTest {
         when(result.all()).thenReturn(completed(Map.of(resource, new Config(entries))));
         when(adminClient.describeConfigs(List.of(resource))).thenReturn(result);
 
-        String output = tools.describeBrokerConfigs("test-cluster", 0);
+        OffloadRecorder.Captured<String> captured = recorder.capture(() -> tools.describeBrokerConfigs("test-cluster", 0));
+        String output = captured.result();
 
         assertThat(output).contains("Broker 0 configs (7):").contains("key.0 = v0").contains("2 more not shown");
-        assertThat(store.find(collectionKey(output))).hasValueSatisfying(stored ->
-                assertThat(stored).hasSize(7).first().isEqualTo("key.0 = v0"));
+        assertThat(offloadedList(captured)).hasSize(7).first().isEqualTo("key.0 = v0");
     }
 
     @Test

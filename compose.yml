@@ -1,7 +1,7 @@
 services:
 
   # ── KafkaTower's own database (the standard setup; the app defaults match these values) ──
-  # Override with DB_URL / DB_USER / DB_PASSWORD, or run the app with the "h2" profile instead.
+  # Use it by running the app with the "postgres" profile (override with DB_URL / DB_USER / DB_PASSWORD).
   postgres:
     image: postgres:17
     container_name: kafkatower-postgres

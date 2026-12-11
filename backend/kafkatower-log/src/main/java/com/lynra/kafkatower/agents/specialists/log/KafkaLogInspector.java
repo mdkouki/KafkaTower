@@ -9,11 +9,12 @@ import com.embabel.agent.api.common.ActionContext;
 import com.embabel.agent.api.common.Ai;
 import com.lynra.kafkatower.agents.core.audit.LlmCallTimer;
 import com.lynra.kafkatower.agents.core.audit.ToolCallAuditLogger;
+import com.lynra.kafkatower.agents.core.lifecycle.ProcessKilledGuard;
 import com.lynra.kafkatower.agents.core.specialist.Specialist;
 import com.lynra.kafkatower.agents.specialists.config.OpenSearchClientProvider;
 import com.lynra.kafkatower.agents.specialists.config.OpenSearchClientRegistry;
 import com.lynra.kafkatower.agents.core.guardrails.NoSecretLeakageGuardRail;
-import com.lynra.kafkatower.collections.LargeResultGuard;
+import com.lynra.kafkatower.offload.ContextOffloader;
 import com.lynra.kafkatower.tools.OpenSearchQueryTools;
 import com.lynra.kafkatower.utils.AgentSkills;
 import com.lynra.kafkatower.utils.CachedTools;
@@ -42,18 +43,18 @@ public class KafkaLogInspector implements Specialist<LogQuestion, LogAnswer> {
     private final OpenSearchClientRegistry registry;
     private final OpenSearchQueryTools queryTools;
     private final CachedTools cachedTools;
-    private final LargeResultGuard largeResultGuard;
+    private final ContextOffloader contextOffloader;
     private final AgentSkills agentSkills;
     private final long slowCallThresholdMs;
     private volatile String sharedGuidance;
 
     public KafkaLogInspector(OpenSearchClientRegistry registry, OpenSearchQueryTools queryTools,
-                              CachedTools cachedTools, LargeResultGuard largeResultGuard, AgentSkills agentSkills,
+                              CachedTools cachedTools, ContextOffloader contextOffloader, AgentSkills agentSkills,
                               @Value("${agent.llm.slow-call-warning-ms:15000}") long slowCallThresholdMs) {
         this.registry = registry;
         this.queryTools = queryTools;
         this.cachedTools = cachedTools;
-        this.largeResultGuard = largeResultGuard;
+        this.contextOffloader = contextOffloader;
         this.agentSkills = agentSkills;
         this.slowCallThresholdMs = slowCallThresholdMs;
     }
@@ -121,10 +122,11 @@ public class KafkaLogInspector implements Specialist<LogQuestion, LogAnswer> {
         // (SubAgentTools.run), so streaming bought nothing here and risked the LLM never
         // actually reaching search_documents/aggregate_documents/get_document.
         String response = LlmCallTimer.timed(log, "log answer", slowCallThresholdMs, () ->
-                largeResultGuard.answer(ai.withAutoLlm()
+                contextOffloader.answer(ai.withAutoLlm()
                         .withSystemPrompt(systemPrompt() + "\n\nYou are querying cluster '" + provider.clusterName() + "'.")
                         .withTools(cachedTools.from(queryTools))
                         .withToolCallInspectors(ToolCallAuditLogger.INSTANCE)
+                        .withToolLoopTransformers(ProcessKilledGuard.INSTANCE)
                         .withGuardRails(NoSecretLeakageGuardRail.INSTANCE),
                         question.text()));
         log.info("Log inspection completed for cluster '{}'", provider.clusterName());

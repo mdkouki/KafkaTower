@@ -13,6 +13,7 @@ import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
@@ -41,6 +42,14 @@ class AgentSkillsTest {
         Skills reference = agentSkills.reference(SAMPLE_SKILL);
 
         assertThat(reference.notes()).contains(SAMPLE_SKILL).contains("Fixture skill used by AgentSkillsTest.");
+    }
+
+    @Test
+    void referenceBuiltFromAListOffersTheSameSkillsAsOneBuiltFromNames() {
+        Skills fromList = agentSkills.reference(List.of(SAMPLE_SKILL));
+
+        assertThat(fromList).isSameAs(agentSkills.reference(SAMPLE_SKILL));
+        assertThat(fromList.notes()).contains(SAMPLE_SKILL);
     }
 
     @Test

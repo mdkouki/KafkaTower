@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.lynra.kafkatower</groupId>
+        <artifactId>kafkatower-backend</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>kafkatower-offload</artifactId>
+    <packaging>jar</packaging>
+    <name>KafkaTower - Context Offload</name>
+
+    <!-- Keeps large lists out of the LLM context: a tool shows a snippet and a key, the full list sits
+         in a store, and the LLM works on it through a bulk-operation tool. Knows nothing about Kafka,
+         registries, metrics or logs, and depends on no other KafkaTower module, so any module can use it
+         through the three interfaces in com.lynra.kafkatower.offload (ListPresenter, ContextOffloader,
+         CollectionReferenceExpander). -->
+</project>

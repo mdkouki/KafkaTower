@@ -28,6 +28,9 @@ actually backed by that evidence — not whether it sounds plausible, confident,
 
 ## Mark Insufficient When The Draft
 
+A marker `[[collection:KEY]]` in the draft stands for the full list a specialist returned; the
+system expands it after review. Treat it as including that list, and do not ask for it to be written out.
+
 - Answers a narrower or different question than the one actually asked.
 - Relies on a "not found" / empty / error result from a specialist without any sign that the
   cause was investigated (e.g. a wrong cluster/service/topic/group name that could have been

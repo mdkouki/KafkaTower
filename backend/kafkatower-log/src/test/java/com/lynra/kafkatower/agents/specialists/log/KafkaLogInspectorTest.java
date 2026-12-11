@@ -4,7 +4,7 @@ import com.embabel.agent.api.annotation.SpecialReturnException;
 import com.embabel.agent.api.common.Ai;
 import com.lynra.kafkatower.agents.specialists.config.OpenSearchClientProvider;
 import com.lynra.kafkatower.agents.specialists.config.OpenSearchClientRegistry;
-import com.lynra.kafkatower.collections.LargeResultGuard;
+import com.lynra.kafkatower.offload.ContextOffloader;
 import com.lynra.kafkatower.tools.OpenSearchQueryTools;
 import com.lynra.kafkatower.utils.AgentSkills;
 import com.lynra.kafkatower.utils.CachedTools;
@@ -31,7 +31,7 @@ class KafkaLogInspectorTest {
 
     private static KafkaLogInspector inspector(OpenSearchClientRegistry registry) {
         return new KafkaLogInspector(registry, mock(OpenSearchQueryTools.class), mock(CachedTools.class),
-                mock(LargeResultGuard.class), mock(AgentSkills.class), 15000L);
+                mock(ContextOffloader.class), mock(AgentSkills.class), 15000L);
     }
 
     @Test

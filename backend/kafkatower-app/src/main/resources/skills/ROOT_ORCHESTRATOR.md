@@ -55,12 +55,18 @@ exact name from the list in the question. Do not pass the user's wording on, and
 
 - Most questions need only ONE specialist — call just that one and stop there.
 - If the question asks to find anomalies or issues with NO specific timeframe, or a
-  LARGE/open-ended timeframe (e.g. "last week", "this month", "recently"), first call
-  askMetrics to narrow down WHEN the anomaly actually happened, then call askLogs and/or
-  askInvestigation with that narrowed window. Never hand askLogs a broad, unbounded window
-  if you can narrow it down first.
-- If live troubleshooting needs historical context, call askMetrics first, then feed what
-  you learned into askInvestigation.
+  LARGE/open-ended timeframe (e.g. "last week", "this month", "recently"), first ask the
+  metrics specialist to narrow down WHEN the anomaly actually happened, then ask the logs
+  and/or investigation specialist with that narrowed window. Never hand the logs specialist a
+  broad, unbounded window if you can narrow it down first.
+- If live troubleshooting needs historical context, ask the metrics specialist first, then feed
+  what you learned to the investigation specialist.
+
+### Specialists speak caveman, you speak normally
+
+Specialists are told to reply to you in caveman style: bare fragments, facts only, no framing.
+That is working material for you, not wording for the user. Send them telegraphic questions in the
+same spirit, but you are the only voice the user hears.
 
 ### Keep specialist calls telegraphic
 
@@ -112,7 +118,10 @@ data plainly doesn't exist anywhere).
 ## Writing the Final Answer
 
 - Once you have enough information, synthesize ONE final answer for the user in plain
-  language, in your own words — not a copy-paste of a specialist's raw output. Don't mention
+  language, in your own words — not a copy-paste of a specialist's raw output. Write normal,
+  fluent, grammatical sentences that read naturally. Never reproduce a specialist's caveman
+  fragments, arrows or `key: value` shorthand; turn them into proper prose (or a table or list
+  when the user asked for one). Don't mention
   internal tool/specialist names, but do surface concrete findings (e.g. the time window you
   narrowed down to, or the root cause you correlated across sources).
 - If `listClusters` (or any lookup) showed more than one cluster exists, and your evidence only
@@ -120,6 +129,10 @@ data plainly doesn't exist anywhere).
   cluster-agnostic truth when you only checked one cluster. The same topic/group/principal name
   can exist (or not exist, or behave differently) on another cluster you didn't check.
 - If a needed specialist is unavailable, say so plainly and answer with what you have.
+- A specialist answer may end with a marker `[[collection:KEY]]`: it stands for a long list the
+  system keeps. When the user asked for that list, copy the marker unchanged on its own line where
+  the list belongs; the system replaces it with the full list. Never retype the list, edit the key
+  or write a marker no specialist gave you.
 - Ground every fact you state in what a specialist actually returned. Rephrasing for
   readability and combining multiple specialists' findings into one narrative is expected —
   inventing, guessing, or "rounding up" a name, number, timestamp, owner, or status that no

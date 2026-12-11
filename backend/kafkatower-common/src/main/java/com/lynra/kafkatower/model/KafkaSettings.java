@@ -2,6 +2,8 @@ package com.lynra.kafkatower.model;
 
 import java.util.List;
 
+import com.lynra.kafkatower.crypto.EncryptedSecret;
+
 /**
  * The Kafka clusters saved from the admin console. Certificates are referenced by file path on
  * the server, never stored.
@@ -34,9 +36,10 @@ public record KafkaSettings(List<Cluster> clusters) {
         }
     }
 
-    public record Ssl(String keystoreLocation, String keystorePassword, String keystoreType, String keyPassword,
-                      String truststoreLocation, String truststorePassword, String truststoreType) {}
+    public record Ssl(String keystoreLocation, @EncryptedSecret String keystorePassword, String keystoreType,
+                      @EncryptedSecret String keyPassword, String truststoreLocation,
+                      @EncryptedSecret String truststorePassword, String truststoreType) {}
 
     /** {@code mechanism}: PLAIN, SCRAM-SHA-256 or SCRAM-SHA-512. */
-    public record Sasl(String mechanism, String username, String password, boolean tls) {}
+    public record Sasl(String mechanism, String username, @EncryptedSecret String password, boolean tls) {}
 }

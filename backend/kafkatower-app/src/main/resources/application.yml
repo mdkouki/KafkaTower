@@ -31,6 +31,21 @@ embabel:
       llm-operations:
         prompts:
           default-timeout: 600s
+        # Embabel retries every failure of an LLM call, including ones that can never succeed (an HTTP 400 such
+        # as "context size exceeded"), on two levels: each LLM call is tried 10 times, and the whole action
+        # (the orchestrator's answer, with all its calls) 5 times with backoff growing to a minute. A doomed
+        # chat therefore stayed busy for minutes before the user saw an error. A few attempts still ride out a
+        # hiccup, and the waits are long enough for a provider's rate limit (HTTP 429) to ease: attempts a few
+        # seconds apart were all refused. A doomed call now fails in under a minute.
+        data-binding:
+          max-attempts: 3
+          fixed-backoff-millis: 8000
+      action-qos:
+        default:
+          max-attempts: 2
+          backoff-millis: 15000
+          backoff-multiplier: 2.0
+          backoff-max-interval: 30000
       observability:
         enabled: true
         service-name: kafkatower
@@ -51,11 +66,16 @@ spring:
     resources:
       static-locations: classpath:/static/
       add-mappings: true
-  # PostgreSQL by default; activate the "h2" profile for a single-node setup without a database server.
+  # File-based H2 next to the jar by default: no database server needed. For PostgreSQL activate the
+  # "postgres" profile (application-postgres.yml), or set DB_URL / DB_USER / DB_PASSWORD.
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/kafkatower}
-    username: ${DB_USER:kafkatower}
-    password: ${DB_PASSWORD:kafkatower}
+    url: ${DB_URL:jdbc:h2:file:./kafkatower-db}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
   flyway:
     enabled: true
     locations: classpath:db/migration/{vendor}
@@ -73,18 +93,11 @@ spring:
     multipart:
       max-file-size: 10MB
 
-agent:
-  orchestration:
-    # KafkaInspector's draft -> reviewer -> refine loop: max rounds before returning the last
-    # draft regardless of the reviewer's verdict (every draft is still reviewed, including the last).
-    max-rounds: 2
-  llm:
-    # Any LLM call (classification, draft, completeness-check, or a specialist's own call)
-    # slower than this logs a warning — see SlowLlmCallLogger.
-    slow-call-warning-ms: 15000
-  # The metrics backend (agent.metrics.*) and the OpenSearch log connections (agent.mcp.os.*) are
-  # configured by an admin under Settings in the console, not here.
-
+# Configured by an admin under Settings in the console (stored in the database, secrets encrypted),
+# not here: the metrics backend and the OpenSearch connections (agent.metrics.*, agent.mcp.os.*),
+# the agent tuning (agent.orchestration.max-rounds, agent.llm.slow-call-warning-ms), the sign-in
+# mode, topic-content roles, API clients, LDAP and OIDC (app.security.*), the trace-export header
+# and the Kafka clusters (kafka.clusters.*). Secrets need KAFKATOWER_ENCRYPTION_KEY (see the README).
 
 management:
   tracing:
@@ -105,31 +118,22 @@ management:
           # config/otel-collector/otel-collector-config.yaml). Override for a different
           # collector/OTLP receiver, or point straight at a backend that needs no auth.
           endpoint: ${OTEL_COLLECTOR_ENDPOINT:http://localhost:6006/v1/traces}
-          # Auth header for the collector/backend at the endpoint above, if it requires one
-          # (e.g. Phoenix with PHOENIX_ENABLE_AUTH=True — see
-          # config/otel-collector/otel-collector-config.yaml). Set OTEL_COLLECTOR_AUTH_HEADER
-          # (e.g. "Bearer <token>") in the environment; never hardcode a token here.
-          headers:
-            authorization: "Bearer ${OTEL_COLLECTOR_AUTH_API_KEY}"
-
-# The Kafka clusters (kafka.clusters.*) are configured by an admin under Settings > Kafka in the
-# console: none, mTLS or SASL, with certificates referenced by file path on the server.
-
+          # The auth header (e.g. Phoenix with PHOENIX_ENABLE_AUTH=True) is set by an admin under
+          # Settings > Tracing, where it is stored encrypted. Optional alternative, from the environment:
+          # headers:
+          #   authorization: "Bearer ${OTEL_COLLECTOR_AUTH_API_KEY}"
 
 app:
   security:
-    mode: jaas   # jaas | ldap | oidc
+    # Sign-in mode (default jaas), topic-content roles (default ADMIN), API clients, LDAP and OIDC are
+    # set by an admin under Settings > Security. Optional yml equivalents, used until saved there:
+    # mode: jaas   # jaas | ldap | oidc
+    # topic-content-roles: [ADMIN]
+    # api-clients:
+    #   - name: kafka-ui
+    #     token: ${API_TOKEN_KAFKA_UI}   # 16+ characters
 
-    # Roles allowed to read Kafka message payloads (Topics > Content tab). ADMIN only by default;
-    # add USER to open it to everyone signed in.
-    topic-content-roles: [ADMIN]
-
-    api-clients:
-      - name: kafka-ui
-        token: ${API_TOKEN_KAFKA_UI:changeme-kafka-ui}
-      - name: conduktor
-        token: ${API_TOKEN_CONDUKTOR:changeme-conduktor}
-
+    # Temporary development users, always available as the fallback sign-in.
     jaas:
       users:
         - username: admin
@@ -139,31 +143,11 @@ app:
           password: "user123"
           role: USER
 
-    ldap:
-      url: ldap://localhost:389
-      userDn: 'cn=admin,dc=example,dc=com'
-      password: 'adminpassword'
-      base: dc=example,dc=com
-      user-search-base: ou=people
-      user-search-filter: "(uid={0})"
-      default-role: USER
-      # Group-search mode (local OpenLDAP): populate roles from group membership
-      #group-search-base: ou=groups
-      #group-search-filter: "(member={0})"
-      #role-mappings:
-      #  ADMIN: "cn=kafka-admins,ou=groups,dc=example,dc=com"
-      # Attribute mode (real LDAP): omit group-search-base and set user-role-attribute instead
-      # user-role-attribute: cudgroup
-      role-mappings:
-         ADMIN: "KAFKA_ADMIN"
-
-    oidc:
-      issuer-uri: "https://idp.example.com"
-      client-id: "kafkatower"
-      client-secret: "${OIDC_CLIENT_SECRET:}"
-      admin-claim: "groups"
-      admin-group-value: "kafka-admins"
-      user-group-value: "kafka-users"
+# Single-node default: with no KAFKATOWER_ENCRYPTION_KEY a key is generated here and reused. Keep this
+# file out of backups of the database and out of version control. The postgres profile turns it off.
+kafkatower:
+  encryption:
+    dev-key-file: ./kafkatower-dev.key
 
 logging:
   level:

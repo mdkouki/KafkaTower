@@ -2,7 +2,7 @@ package com.lynra.kafkatower.tools;
 
 import com.embabel.agent.api.annotation.LlmTool;
 import com.embabel.agent.api.annotation.EmbabelComponent;
-import com.lynra.kafkatower.collections.CollectionPresenter;
+import com.lynra.kafkatower.offload.ListPresenter;
 import com.lynra.kafkatower.kafka.AdminClientErrors;
 import com.lynra.kafkatower.kafka.GroupInfo;
 import com.lynra.kafkatower.kafka.GroupLookupException;
@@ -38,22 +38,20 @@ public class KafkaAdminClientTools {
     private static final String TOPIC_REGEX_REQUIRED_MESSAGE = """
             Rejected: no regex given. Call listTopics again with a non-empty Java regex.
             Derive it from the question, e.g. "^orders\\." for a prefix or "\\.dlq$" for a suffix.
-            To list or count every topic, pass ".*"; results over 5 come back as a count plus a \
-            collection key, so use bulkOperation to count, filter or page them.""";
+            To list or count every topic, pass ".*".""";
     private static final String GROUP_REGEX_REQUIRED_MESSAGE = """
             Rejected: no regex given. Call listConsumerGroups again with a non-empty Java regex.
             Derive it from the question, e.g. "^orders-" for a prefix or "-dlq$" for a suffix.
-            To list or count every group, pass ".*"; results over 5 come back as a count plus a \
-            collection key, so use bulkOperation to count, filter or page them.""";
+            To list or count every group, pass ".*".""";
 
     private static final String UNDER_REPLICATED_MARKER = "[UNDER-REPLICATED]";
     private static final String CONTROLLER_MARKER = "[controller]";
 
     private final Map<String, AdminClient> kafkaAdminMap;
     private final GroupService groupService;
-    private final CollectionPresenter presenter;
+    private final ListPresenter presenter;
 
-    public KafkaAdminClientTools(Map<String, AdminClient> kafkaAdminMap, GroupService groupService, CollectionPresenter presenter) {
+    public KafkaAdminClientTools(Map<String, AdminClient> kafkaAdminMap, GroupService groupService, ListPresenter presenter) {
         this.kafkaAdminMap = kafkaAdminMap;
         this.groupService = groupService;
         this.presenter = presenter;
@@ -171,7 +169,6 @@ public class KafkaAdminClientTools {
 
     @LlmTool(description = """
             Describe a topic: partition count, leaders, replicas, and ISR per partition.
-            Large partition lists come back as a count, a short snippet and a collection key for bulkOperation.
             Parameter clusterName: name of the Kafka cluster.
             Parameter topicName: topic name.
             """)
@@ -236,7 +233,6 @@ public class KafkaAdminClientTools {
             non-default configs.
             At most maxTopics matching topics are described to bound broker load; the result says
             so when it was truncated — narrow topicNamePattern and re-run.
-            Large result lists come back as a count, a short snippet and a collection key for bulkOperation.
             Parameter clusterName: name of the Kafka cluster.
             Parameter topicNamePattern: topic name filter — exact name, prefix, or regex; "" or "*" for all topics.
             Parameter configNamePattern: config key filter — exact name, prefix, or regex; "" or "*" for all non-default configs.
@@ -312,7 +308,6 @@ public class KafkaAdminClientTools {
             segment.bytes, ...). eq/ne/contains compare as strings and also work for fields like
             cleanup.policy. A topic whose field can't be read (unknown config name, or a non-numeric
             value compared with a numeric operator) is silently excluded, not reported as a match.
-            Large result lists come back as a count, a short snippet and a collection key for bulkOperation.
             Parameter clusterName: name of the Kafka cluster.
             Parameter topicNamePattern: optional topic name pre-filter; "" or "*" for all topics.
             Parameter field: "partitions", "replicationFactor", or a topic config name.
