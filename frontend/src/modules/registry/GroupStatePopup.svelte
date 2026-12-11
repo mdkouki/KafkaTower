@@ -2,6 +2,11 @@
   import { createEventDispatcher } from 'svelte';
   import { fade, scale } from 'svelte/transition';
   import { motionParams } from '../../core/motion.js';
+  import { modal } from '../../core/modal.js';
+  import { formatNumber } from '../../core/format.js';
+  import StateBlock from '../../core/StateBlock.svelte';
+  import LagBar from '../LagBar.svelte';
+  import { lagSeverity, maxLag, LAG_SEVERITY } from '../lag.js';
 
   export let group;
   export let clusterName;
@@ -40,25 +45,18 @@
 
   load();
 
-  function onOverlayClick(e) {
-    if (e.target === e.currentTarget) dispatch('close');
-  }
+  $: maxPartitionLag = data ? maxLag(data.partitionLags.map((p) => p.lag)) : 0;
 
-  function handleKeydown(e) {
-    if (e.key === 'Escape') dispatch('close');
-  }
+  const close = () => dispatch('close');
 </script>
 
-<svelte:window on:keydown={handleKeydown} />
-
-<!-- svelte-ignore a11y-click-events-have-key-events -->
-<!-- svelte-ignore a11y-no-static-element-interactions -->
-<div class="overlay" on:click={onOverlayClick} transition:fade={motionParams({ duration: 180 })}>
+<div class="overlay contain-scroll" role="presentation" on:click|self={close} transition:fade={motionParams({ duration: 180 })}>
   <div
     class="popup"
     role="dialog"
     aria-modal="true"
     aria-label="Consumer group state"
+    use:modal={close}
     transition:scale={motionParams({ start: 0.96, duration: 200 })}
   >
     <div class="popup-header">
@@ -67,39 +65,29 @@
           <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
           <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
         </svg>
-        <code>{group}</code>
+        <code translate="no">{group}</code>
       </div>
-      <button class="close-btn" on:click={() => dispatch('close')} aria-label="Close">
+      <button type="button" class="close-btn" on:click={close} aria-label="Close">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
           <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
         </svg>
       </button>
     </div>
 
-    <div class="popup-body">
+    <div class="popup-body contain-scroll">
       {#if loading}
-        <div class="centered">
-          <div class="spinner"></div>
-          <span>Fetching live state…</span>
-        </div>
+        <StateBlock kind="loading" title="Fetching live state…" />
 
       {:else if error}
-        <div class="centered error">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--color-danger)" stroke-width="1.5" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="12" y1="8" x2="12" y2="12"/>
-            <line x1="12" y1="16" x2="12.01" y2="16"/>
-          </svg>
-          <span>Could not reach Kafka: {error}</span>
-        </div>
+        <StateBlock kind="error" title="Could not reach Kafka" message={error} onRetry={load} />
 
       {:else}
         <div class="meta-row">
           <span class="state-badge" style="--badge-color: {stateColor(data.state)}">
-            <span class="state-dot" style="--dot-color: {stateColor(data.state)}"></span>
+            <span class="state-dot" style="--dot-color: {stateColor(data.state)}" aria-hidden="true"></span>
             {data.state}
           </span>
-          <span class="lag-total">Total lag <strong>{data.totalLag.toLocaleString()}</strong></span>
+          <span class="lag-total">Total lag <strong>{formatNumber(data.totalLag)}</strong></span>
         </div>
 
         {#if data.members.length > 0}
@@ -114,8 +102,8 @@
               {#each data.members as m}
                 <div class="member-card">
                   <div class="member-header">
-                    <code class="member-client">{m.clientId}</code>
-                    <span class="member-host">{m.host}</span>
+                    <code class="member-client" title={m.clientId}>{m.clientId}</code>
+                    <span class="member-host" translate="no">{m.host}</span>
                   </div>
                   {#if m.assignedPartitions.length > 0}
                     <div class="partition-chips">
@@ -150,11 +138,14 @@
                 </thead>
                 <tbody>
                   {#each data.partitionLags as pl}
-                    <tr class:high-lag={pl.lag > 1000}>
-                      <td><code>{pl.topic}<span class="partition-num">-{pl.partition}</span></code></td>
-                      <td class="num">{pl.committedOffset.toLocaleString()}</td>
-                      <td class="num">{pl.endOffset.toLocaleString()}</td>
-                      <td class="num lag-cell" class:nonzero={pl.lag > 0}>{pl.lag.toLocaleString()}</td>
+                    {@const severity = lagSeverity(pl.lag)}
+                    <tr class:high-lag={severity === LAG_SEVERITY.HIGH}>
+                      <td><code translate="no">{pl.topic}<span class="partition-num">-{pl.partition}</span></code></td>
+                      <td class="num">{formatNumber(pl.committedOffset)}</td>
+                      <td class="num">{formatNumber(pl.endOffset)}</td>
+                      <td class="num">
+                        <LagBar value={pl.lag} max={maxPartitionLag} {severity}>{formatNumber(pl.lag)}</LagBar>
+                      </td>
                     </tr>
                   {/each}
                 </tbody>
@@ -171,9 +162,9 @@
   .overlay {
     position: fixed;
     inset: 0;
-    background: rgba(4, 6, 10, 0.6);
+    background: var(--scrim);
     backdrop-filter: blur(var(--glass-blur));
-    z-index: 200;
+    z-index: var(--z-overlay);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -187,7 +178,7 @@
     box-shadow: var(--shadow-lg);
     width: 560px;
     max-width: 100%;
-    max-height: 84vh;
+    max-height: 84dvh;
     display: flex;
     flex-direction: column;
     position: relative;
@@ -206,6 +197,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
     color: var(--color-text-muted);
     font-size: 13px;
     font-weight: 600;
@@ -215,6 +207,7 @@
     font-family: var(--font-mono);
     color: var(--color-text-primary);
     font-size: 13px;
+    overflow-wrap: anywhere;
   }
 
   .close-btn {
@@ -226,42 +219,15 @@
     color: var(--color-text-muted);
     display: flex;
     align-items: center;
+    flex-shrink: 0;
     transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
   }
   .close-btn:hover { background: var(--color-surface-hover); color: var(--color-text-primary); }
-  .close-btn:focus-visible { outline: 1px solid var(--color-accent); }
 
   .popup-body {
     overflow-y: auto;
     flex: 1;
     padding: 0 0 16px;
-  }
-
-  .centered {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    padding: 40px 20px;
-    color: var(--color-text-muted);
-    font-size: 13px;
-  }
-
-  .centered.error { color: var(--color-danger); }
-
-  .spinner {
-    width: 26px;
-    height: 26px;
-    border: 2.5px solid var(--color-border);
-    border-top-color: var(--color-accent);
-    border-radius: 50%;
-    animation: spin 0.75s linear infinite;
-  }
-
-  @keyframes spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) {
-    .spinner { animation-duration: 2s; }
   }
 
   .meta-row {
@@ -314,7 +280,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--color-text-muted);
     margin-bottom: 10px;
@@ -342,7 +308,7 @@
 
   .member-client {
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--color-text-primary);
     font-weight: 600;
     flex: 1;
@@ -354,7 +320,7 @@
 
   .member-host {
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 12px;
     color: var(--color-text-muted);
     flex-shrink: 0;
   }
@@ -367,7 +333,7 @@
   }
 
   .partition-chip {
-    font-size: 10.5px;
+    font-size: 12px;
     font-family: var(--font-mono);
     background: var(--color-accent-light);
     color: var(--color-accent);
@@ -390,7 +356,7 @@
   th {
     text-align: left;
     padding: 8px 10px;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--color-text-muted);
     background: var(--color-surface-sunken);
@@ -405,18 +371,16 @@
 
   tr:last-child td { border-bottom: none; }
 
-  tr.high-lag { background: rgba(245, 166, 35, 0.06); }
+  tr.high-lag { background: color-mix(in srgb, var(--color-danger) 6%, transparent); }
 
   td code {
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--color-text-primary);
+    overflow-wrap: anywhere;
   }
 
   .partition-num { color: var(--color-text-muted); }
 
   .num { text-align: right; font-variant-numeric: tabular-nums; }
-
-  .lag-cell { color: var(--color-text-muted); font-family: var(--font-mono); }
-  .lag-cell.nonzero { color: var(--color-warning); font-weight: 700; }
 </style>

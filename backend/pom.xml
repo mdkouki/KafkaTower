@@ -14,18 +14,21 @@
     <packaging>pom</packaging>
     <name>KafkaTower - Backend</name>
 
-    <!-- Backend is a domain-module aggregator: common holds cross-domain infra, each of
-         registry/metrics/kafka/log owns one domain's specialist + controller/service/repository,
+    <!-- Backend is a domain-module aggregator: offload is the standalone context-offload library (no
+         KafkaTower dependency), common holds cross-domain infra, each of
+         registry/metrics/kafka/content/log owns one domain's specialist + controller/service/repository,
          and app is the only executable module — it wires everything together (orchestrator,
          KafkaTowerApplication, application.yml) and depends on all the others. See each
          module's own pom.xml <dependencies> for the actual inter-module dependency edges;
          this parent only manages external library versions and inherits shared ones so
          every child doesn't have to repeat groupId/version boilerplate. -->
     <modules>
+        <module>kafkatower-offload</module>
         <module>kafkatower-common</module>
         <module>kafkatower-registry</module>
         <module>kafkatower-metrics</module>
         <module>kafkatower-kafka</module>
+        <module>kafkatower-content</module>
         <module>kafkatower-log</module>
         <module>kafkatower-app</module>
     </modules>

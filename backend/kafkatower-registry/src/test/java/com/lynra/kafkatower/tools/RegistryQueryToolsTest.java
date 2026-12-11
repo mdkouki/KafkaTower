@@ -1,7 +1,9 @@
 package com.lynra.kafkatower.tools;
 
-import com.lynra.kafkatower.collections.CollectionPresenter;
-import com.lynra.kafkatower.collections.CollectionStore;
+import com.lynra.kafkatower.offload.presentation.OffloadingListPresenter;
+import com.lynra.kafkatower.offload.collections.CollectionStore;
+import com.lynra.kafkatower.offload.collections.OffloadRecorder;
+import com.lynra.kafkatower.offload.collections.InMemoryCollectionStore;
 import com.lynra.kafkatower.kafka.GroupInfo;
 import com.lynra.kafkatower.kafka.GroupService;
 import com.lynra.kafkatower.model.AclGroupGrant;
@@ -17,8 +19,6 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,9 +30,10 @@ class RegistryQueryToolsTest {
     private final TopicGraphStore topicStore = new TopicGraphStore();
     private final AclGraphStore aclStore = new AclGraphStore();
     private final GroupService groupService = mock(GroupService.class);
-    private final CollectionStore collectionStore = new CollectionStore(600, 200_000);
+    private final CollectionStore collectionStore = new InMemoryCollectionStore(600, 200_000);
+    private final OffloadRecorder recorder = new OffloadRecorder();
     private final RegistryQueryTools tools = new RegistryQueryTools(topicStore, aclStore,
-            new TopicGroupLagService(groupService), new CollectionPresenter(collectionStore, 5));
+            new TopicGroupLagService(groupService), new OffloadingListPresenter(collectionStore, recorder, 5));
 
     @BeforeEach
     void seed() {
@@ -137,12 +138,12 @@ class RegistryQueryToolsTest {
         }
         aclStore.put(new ClusterAclGraph("big", users, Instant.now(), null));
 
-        String result = tools.findPrincipals("big", "svc");
+        OffloadRecorder.Captured<String> captured = recorder.capture(() -> tools.findPrincipals("big", "svc"));
+        String result = captured.result();
 
         assertThat(result).contains("(8)").contains("User:svc-4").doesNotContain("User:svc-5").contains("3 more not shown");
-        Matcher key = Pattern.compile("Collection key: ([0-9a-f]+)").matcher(result);
-        assertThat(key.find()).isTrue();
-        assertThat(collectionStore.find(key.group(1))).hasValueSatisfying(items -> assertThat(items).hasSize(8));
+        assertThat(captured.recording().offloaded()).hasSize(1);
+        assertThat(collectionStore.find(captured.recording().offloaded().get(0).key())).hasValueSatisfying(items -> assertThat(items).hasSize(8));
     }
 
     @Test

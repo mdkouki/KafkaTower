@@ -7,9 +7,11 @@ import com.embabel.agent.api.annotation.Agent;
 import com.embabel.agent.api.common.Ai;
 import com.lynra.kafkatower.agents.core.audit.LlmCallTimer;
 import com.lynra.kafkatower.agents.core.audit.ToolCallAuditLogger;
+import com.lynra.kafkatower.agents.core.lifecycle.ProcessKilledGuard;
 import com.lynra.kafkatower.agents.core.audit.ToolCallEvidenceCollector;
 import com.lynra.kafkatower.agents.core.guardrails.NoSecretLeakageGuardRail;
 import com.lynra.kafkatower.chatbot.AgentStatusEventListener;
+import com.lynra.kafkatower.offload.CollectionReferenceExpander;
 import com.lynra.kafkatower.utils.AgentSkills;
 import com.lynra.kafkatower.utils.SkillLoader;
 import jakarta.annotation.PostConstruct;
@@ -51,6 +53,7 @@ public class KafkaInspector {
 
     private final SubAgentTools subAgentTools;
     private final AgentSkills agentSkills;
+    private final CollectionReferenceExpander referenceExpander;
 
     /** Draft -> reviewer -> refine, at most this many rounds. Every draft is reviewed, including the last. */
     private final int maxOrchestrationRounds;
@@ -63,10 +66,12 @@ public class KafkaInspector {
 
     public KafkaInspector(SubAgentTools subAgentTools,
                            AgentSkills agentSkills,
+                           CollectionReferenceExpander referenceExpander,
                            @Value("${agent.orchestration.max-rounds:2}") int maxOrchestrationRounds,
                            @Value("${agent.llm.slow-call-warning-ms:15000}") long slowCallThresholdMs) {
         this.subAgentTools = subAgentTools;
         this.agentSkills = agentSkills;
+        this.referenceExpander = referenceExpander;
         this.maxOrchestrationRounds = maxOrchestrationRounds;
         this.slowCallThresholdMs = slowCallThresholdMs;
     }
@@ -113,6 +118,7 @@ public class KafkaInspector {
                             .withToolObject(requestScopedTools)
                             .withTools(requestScopedTools.specialistTools())
                             .withToolCallInspectors(ToolCallAuditLogger.INSTANCE, evidence)
+                            .withToolLoopTransformers(ProcessKilledGuard.INSTANCE)
                             .withGuardRails(NoSecretLeakageGuardRail.INSTANCE)
                             .createObject(prompt, String.class));
 
@@ -151,7 +157,7 @@ public class KafkaInspector {
             gapCategory = completeness.category();
         }
 
-        return new AgentAnswer(answerFor(draft, finalVerdict));
+        return new AgentAnswer(referenceExpander.expand(answerFor(draft, finalVerdict)));
     }
 
     /**

@@ -1,5 +1,6 @@
 <script>
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
+  import StateBlock from '../../core/StateBlock.svelte';
 
   export let clusterName;
   export let principal; // one instance per principal — the parent re-creates it via {#key}
@@ -63,7 +64,7 @@
         { selector: 'node[kind = "up"]', style: { 'border-color': warning } },
         { selector: 'node[kind = "down"]', style: { 'border-color': accent } },
         { selector: 'edge', style: { width: 2, 'curve-style': 'bezier', 'line-color': muted, 'target-arrow-color': muted, 'target-arrow-shape': 'triangle',
-            label: 'data(label)', color: muted, 'font-size': 10, 'text-background-color': surface, 'text-background-opacity': 1, 'text-background-padding': '3px' } },
+            label: 'data(label)', color: muted, 'font-size': 12, 'text-background-color': surface, 'text-background-opacity': 1, 'text-background-padding': '3px' } },
         { selector: 'edge:selected', style: { width: 3.5, 'line-color': accent, 'target-arrow-color': accent, color: text } },
       ],
     });
@@ -82,14 +83,14 @@
 
 <div class="dep-wrap">
   {#if loading}
-    <div class="dep-state"><span class="spinner"></span></div>
+    <StateBlock kind="loading" title="Loading dependencies…" />
   {:else if error}
-    <div class="dep-state"><div role="alert" class="alert-box"><span>Could not load dependencies: {error}</span></div></div>
+    <StateBlock kind="error" title="Could not load dependencies" message="{error}. Select the principal again to retry." />
   {:else if deps && related === 0}
-    <div class="dep-state">
-      <p class="dep-title">No related principals</p>
-      <span class="dep-muted">No other principal produces to a topic this one consumes, or consumes from a topic it produces to.</span>
-    </div>
+    <StateBlock
+      title="No related principals"
+      message="No other principal produces to a topic this one consumes, or consumes from a topic it produces to."
+    />
   {:else if deps}
     <div class="dep-legend" aria-hidden="true">
       <span><i class="dot up"></i>Upstream — produces to topics {short(deps.principal)} consumes ({deps.upstream.length})</span>
@@ -113,7 +114,7 @@
           <h4>{title}</h4>
           <ul>
             {#each rows as r}
-              <li><button class="link" on:click={() => dispatch('select', r.principal)}>{r.principal}</button> — {r.topics.join(', ')}</li>
+              <li><button type="button" class="link" on:click={() => dispatch('select', r.principal)}>{r.principal}</button> — {r.topics.join(', ')}</li>
             {/each}
           </ul>
         {/if}
@@ -128,10 +129,8 @@
     flex: 1; min-height: 240px;
     background: var(--color-surface-sunken);
     border: 1px solid var(--color-border);
-    border-radius: 10px;
+    border-radius: var(--radius-md);
   }
-  .dep-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 40px; }
-  .dep-title { font-weight: 600; color: var(--color-text-primary); margin: 0; }
   .dep-muted { color: var(--color-text-muted); font-size: 12px; }
   .dep-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--color-text-secondary); }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; border: 2px solid; }
@@ -140,7 +139,7 @@
   .dep-focus { font-size: 12px; color: var(--color-text-secondary); min-height: 36px; }
   .dep-focus strong { color: var(--color-text-primary); }
   .dep-focus ul { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 6px 0 0; }
-  .dep-focus li { background: var(--color-accent-light); color: var(--color-accent); border-radius: 6px; padding: 2px 8px; font-family: monospace; }
+  .dep-focus li { background: var(--color-accent-light); color: var(--color-accent); border-radius: 6px; padding: 2px 8px; font-family: var(--font-mono); overflow-wrap: anywhere; }
   .dep-list { font-size: 12px; color: var(--color-text-secondary); }
   .dep-list summary { cursor: pointer; }
   .dep-list h4 { margin: 8px 0 2px; }

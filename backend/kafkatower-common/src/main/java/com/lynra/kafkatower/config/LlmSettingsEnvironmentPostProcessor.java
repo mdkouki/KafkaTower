@@ -1,8 +1,13 @@
 package com.lynra.kafkatower.config;
 
+import com.lynra.kafkatower.crypto.EncryptionKeySource;
+import com.lynra.kafkatower.crypto.SecretCipher;
+import com.lynra.kafkatower.model.AgentSettings;
 import com.lynra.kafkatower.model.KafkaSettings;
 import com.lynra.kafkatower.model.MetricsSettings;
 import com.lynra.kafkatower.model.OpenSearchSettings;
+import com.lynra.kafkatower.model.SecuritySettings;
+import com.lynra.kafkatower.model.TracingSettings;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.env.EnvironmentPostProcessor;
 import org.springframework.core.env.ConfigurableEnvironment;
@@ -18,6 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.function.Function;
 import java.util.logging.Logger;
 
 /*
@@ -54,6 +60,7 @@ public class LlmSettingsEnvironmentPostProcessor implements EnvironmentPostProce
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
+        SecretCipher.configureShared(EncryptionKeySource.resolve(environment).orElse(null));
         Map<String, Object> props = new HashMap<>();
         String explicit = environment.getProperty(ASSISTANT_ENABLED);
         boolean enabled = explicit != null ? Boolean.parseBoolean(explicit) : applyDatabaseLlmSettings(environment, props);
@@ -64,7 +71,18 @@ public class LlmSettingsEnvironmentPostProcessor implements EnvironmentPostProce
         addKafka(environment, props);
         addOpenSearch(environment, props);
         addMetrics(environment, props);
+        addSection(environment, SecuritySettings.SECTION, SecuritySettings.class, AdminSectionProperties::security, props);
+        addSection(environment, AgentSettings.SECTION, AgentSettings.class, AdminSectionProperties::agent, props);
+        addSection(environment, TracingSettings.SECTION, TracingSettings.class, AdminSectionProperties::tracing, props);
         environment.getPropertySources().addFirst(new MapPropertySource("llmSettingsDb", props));
+    }
+
+    private static <T> void addSection(ConfigurableEnvironment environment, String section, Class<T> type,
+                                       Function<T, Map<String, Object>> toProperties, Map<String, Object> props) {
+        String json = readSection(environment, section);
+        if (json == null) return;
+        T settings = parseOrNull(json, section, type);
+        if (settings != null) props.putAll(toProperties.apply(settings));
     }
 
     private static boolean applyDatabaseLlmSettings(ConfigurableEnvironment environment, Map<String, Object> props) {
@@ -171,7 +189,8 @@ public class LlmSettingsEnvironmentPostProcessor implements EnvironmentPostProce
             try (ResultSet rs = conn.createStatement()
                     .executeQuery("SELECT api_key, base_url, model FROM llm_settings WHERE id = 1")) {
                 if (rs.next()) {
-                    return new LlmSettings(rs.getString("api_key"), rs.getString("base_url"), rs.getString("model"));
+                    return new LlmSettings(SecretCipher.shared().decrypt(rs.getString("api_key")),
+                            rs.getString("base_url"), rs.getString("model"));
                 }
             }
         } catch (Exception e) {

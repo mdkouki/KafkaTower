@@ -1,6 +1,8 @@
 <script>
   import { createEventDispatcher, onMount } from 'svelte';
   import { loadSettings, saveSettings } from './settingsApi.js';
+  import StateBlock from './StateBlock.svelte';
+  import SettingsSaveButton from './SettingsSaveButton.svelte';
 
   export let busy = false;
   const dispatch = createEventDispatcher();
@@ -59,51 +61,47 @@
 </script>
 
 {#if loading}
-  <div class="loading-state"><div class="spinner"></div></div>
+  <StateBlock kind="loading" title="Loading settings…" inline />
 {:else}
   <div class="settings-form">
     <p class="section-hint">The Prometheus-compatible store behind the metrics tools (VictoriaMetrics, Prometheus, Thanos, Mimir…). Saving first queries the backend with these parameters, then restarts the application context.</p>
 
     <div class="field">
       <label for="m-url">URL</label>
-      <input id="m-url" type="text" placeholder="http://localhost:8428" bind:value={url} />
+      <input id="m-url" name="metricsUrl" type="url" autocomplete="off" spellcheck="false" placeholder="http://localhost:8428…" bind:value={url} />
     </div>
     <div class="field">
       <label for="m-token">Bearer token (optional)</label>
       {#if tokenSet && !clearToken}
-        <p class="current-value">A token is set. <button class="text-btn" on:click={() => (clearToken = true)}>Remove</button></p>
+        <p class="current-value">A token is set. <button type="button" class="text-btn" on:click={() => (clearToken = true)}>Remove</button></p>
       {:else if clearToken}
-        <p class="current-value">The token will be removed. <button class="text-btn" on:click={() => (clearToken = false)}>Undo</button></p>
+        <p class="current-value">The token will be removed. <button type="button" class="text-btn" on:click={() => (clearToken = false)}>Undo</button></p>
       {/if}
-      <input id="m-token" type="password" autocomplete="new-password"
+      <input id="m-token" name="metricsToken" type="password" spellcheck="false" autocomplete="new-password"
         placeholder={tokenSet ? 'Enter new token to replace…' : 'Token…'} bind:value={token} />
     </div>
     <div class="field">
       <label for="m-user">Basic auth user (optional)</label>
-      <input id="m-user" type="text" autocomplete="off" bind:value={username} />
+      <input id="m-user" name="metricsUsername" type="text" autocomplete="off" spellcheck="false" bind:value={username} />
     </div>
     <div class="field">
       <label for="m-pass">Basic auth password</label>
       {#if passwordSet && !clearPassword}
-        <p class="current-value">A password is set. <button class="text-btn" on:click={() => (clearPassword = true)}>Remove</button></p>
+        <p class="current-value">A password is set. <button type="button" class="text-btn" on:click={() => (clearPassword = true)}>Remove</button></p>
       {:else if clearPassword}
-        <p class="current-value">The password will be removed. <button class="text-btn" on:click={() => (clearPassword = false)}>Undo</button></p>
+        <p class="current-value">The password will be removed. <button type="button" class="text-btn" on:click={() => (clearPassword = false)}>Undo</button></p>
       {/if}
-      <input id="m-pass" type="password" autocomplete="new-password"
+      <input id="m-pass" name="metricsPassword" type="password" autocomplete="new-password"
         placeholder={passwordSet ? 'Enter new password to replace…' : 'Password…'} bind:value={password} />
     </div>
     <div class="field">
       <label for="m-tenant">Tenant / X-Scope-OrgID (optional)</label>
-      <input id="m-tenant" type="text" autocomplete="off" bind:value={tenant} />
+      <input id="m-tenant" name="metricsTenant" type="text" autocomplete="off" spellcheck="false" bind:value={tenant} />
     </div>
 
-    {#if error}<p class="msg error">{error}</p>{/if}
-    {#if successNote}<p class="msg success">{successNote}</p>{/if}
+    {#if error}<p class="msg error" role="alert">{error}</p>{/if}
+    {#if successNote}<p class="msg success" role="status">{successNote}</p>{/if}
 
-    <div class="actions">
-      <button class="btn-save" on:click={handleSave} disabled={saving || busy || !url.trim()}>
-        {saving ? 'Verifying…' : 'Verify & save'}
-      </button>
-    </div>
+    <SettingsSaveButton {saving} disabled={busy || !url.trim()} label="Verify & Save Metrics Settings" busyLabel="Verifying…" on:click={handleSave} />
   </div>
 {/if}

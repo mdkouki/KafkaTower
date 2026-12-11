@@ -11,4 +11,5 @@
 .DS_Store
 target/
 graphify-out
-
+kafkatower-db*
+kafkatower-dev.key

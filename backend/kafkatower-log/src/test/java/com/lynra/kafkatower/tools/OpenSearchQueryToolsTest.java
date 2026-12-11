@@ -6,8 +6,10 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.lynra.kafkatower.agents.specialists.config.OpenSearchClientProvider;
 import com.lynra.kafkatower.agents.specialists.config.OpenSearchClientRegistry;
-import com.lynra.kafkatower.collections.CollectionPresenter;
-import com.lynra.kafkatower.collections.CollectionStore;
+import com.lynra.kafkatower.offload.presentation.OffloadingListPresenter;
+import com.lynra.kafkatower.offload.collections.CollectionStore;
+import com.lynra.kafkatower.offload.collections.OffloadRecorder;
+import com.lynra.kafkatower.offload.collections.InMemoryCollectionStore;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,8 +20,6 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
 import static java.util.stream.Collectors.joining;
@@ -39,8 +39,7 @@ class OpenSearchQueryToolsTest {
     @Mock
     private OpenSearchClientRegistry registry;
 
-    private static final Pattern COLLECTION_KEY = Pattern.compile("Collection key: ([0-9a-f]+)");
-
+    private final OffloadRecorder recorder = new OffloadRecorder();
     private OpenSearchQueryTools tools;
     private CollectionStore store;
     private ListAppender<ILoggingEvent> appender;
@@ -48,8 +47,8 @@ class OpenSearchQueryToolsTest {
 
     @BeforeEach
     void setUp() {
-        store = new CollectionStore(600, 200_000);
-        tools = new OpenSearchQueryTools(registry, new CollectionPresenter(store, 5));
+        store = new InMemoryCollectionStore(600, 200_000);
+        tools = new OpenSearchQueryTools(registry, new OffloadingListPresenter(store, recorder, 5));
         logbackLogger = (Logger) LoggerFactory.getLogger(OpenSearchQueryTools.class);
         appender = new ListAppender<>();
         appender.start();
@@ -176,12 +175,13 @@ class OpenSearchQueryToolsTest {
                                 .collect(joining(","))
                         + "]}}}");
 
-        String result = tools.aggregateDocuments("prod", "", "{\"aggs\":{}}");
+        OffloadRecorder.Captured<String> captured = recorder.capture(() -> tools.aggregateDocuments("prod", "", "{\"aggs\":{}}"));
+        String result = captured.result();
 
-        assertThat(result).startsWith("totalHits: 70\nAggregation by_host (7):\n")
+        assertThat(result).startsWith("totalHits: 70\nAggregation by_host (7): Collection key: ")
                 .contains("{\"key\":\"h5\",\"doc_count\":5}")
                 .doesNotContain("h6");
-        assertThat(storedList(result)).hasSize(7).first().isEqualTo("{\"key\":\"h1\",\"doc_count\":1}");
+        assertThat(storedList(captured)).hasSize(7).first().isEqualTo("{\"key\":\"h1\",\"doc_count\":1}");
     }
 
     @Test
@@ -219,14 +219,15 @@ class OpenSearchQueryToolsTest {
         OpenSearchClientProvider provider = providerWithDefaultIndex("logs-*");
         when(provider.post(anyString(), anyString())).thenReturn(searchResponse(120, 7));
 
-        String result = tools.searchDocuments("prod", "", "{}");
+        OffloadRecorder.Captured<String> captured = recorder.capture(() -> tools.searchDocuments("prod", "", "{}"));
+        String result = captured.result();
 
-        assertThat(result).startsWith("Total hits: 120\nDocuments (7):\n")
+        assertThat(result).startsWith("Total hits: 120\nDocuments (7): Collection key: ")
                 .contains("{\"_id\":\"5\",\"_source\":{\"n\":5}}")
                 .doesNotContain("\"_id\":\"6\"");
-        assertThat(storedList(result)).hasSize(7)
+        assertThat(storedList(captured)).hasSize(7)
                 .first().isEqualTo("{\"_id\":\"1\",\"_source\":{\"n\":1}}");
-        assertThat(storedList(result)).last().isEqualTo("{\"_id\":\"7\",\"_source\":{\"n\":7}}");
+        assertThat(storedList(captured)).last().isEqualTo("{\"_id\":\"7\",\"_source\":{\"n\":7}}");
     }
 
     @Test
@@ -252,10 +253,9 @@ class OpenSearchQueryToolsTest {
         return "{\"took\":3,\"hits\":{\"total\":{\"value\":" + total + "},\"hits\":[" + hits + "]}}";
     }
 
-    private List<String> storedList(String output) {
-        Matcher key = COLLECTION_KEY.matcher(output);
-        assertThat(key.find()).as("collection key in %s", output).isTrue();
-        return store.find(key.group(1)).orElseThrow();
+    private List<String> storedList(OffloadRecorder.Captured<String> captured) {
+        assertThat(captured.recording().offloaded()).hasSize(1);
+        return store.find(captured.recording().offloaded().get(0).key()).orElseThrow();
     }
 
     @Test

@@ -31,20 +31,49 @@ flowchart TD
     C -- complete --> G[Secret-leak guardrail] --> Out[Answer, streamed to the chat]
 ```
 
-Built on [Embabel](https://github.com/embabel/embabel-agent): each agent declares goals and actions, and its behaviour is steered by [Agent Skills](https://agentskills.io/specification): `SKILL.md` directories under each module's `src/main/resources/skills/`, loaded through Embabel's skills library. An agent's role and core instructions are inlined into its system prompt; optional material (investigation playbooks, the metrics catalog and query recipes, admin notes, answer formatting) is offered as an Embabel `Skills` reference that the model reads on demand.
+Built on [Embabel](https://github.com/embabel/embabel-agent): each agent declares goals and actions, and its behaviour is steered by [Agent Skills](#agent-skills-how-each-agent-is-steered) rather than by prompts hard-coded in Java.
 
 ### The specialists and their tools
 
 | Agent | Looks at | Tools |
 |-------|----------|-------|
-| **KafkaInvestigator** | Live cluster state | 17 Kafka AdminClient tools: brokers, cluster, topics and configs, partition offsets, consumer groups and lag, ACLs per principal or topic, client quotas |
+| **KafkaInvestigator** | Live cluster state | 16 Kafka AdminClient tools: brokers, cluster, topics and configs, partition offsets, consumer groups and lag, ACLs per principal or topic, client quotas |
 | **KafkaMetricsInspector** | Historical time series from any Prometheus-compatible store ([VictoriaMetrics](https://victoriametrics.com/), [Prometheus](https://prometheus.io/), Thanos, Mimir) | `metrics`, `query`, `query_range`, `labels`, `label_values` over the PromQL HTTP API, plus a metrics catalog (Kafka core and extended, KMinion) and playbooks for brokers, topics, consumer groups, principals, cluster health and known failure patterns |
 | **KafkaLogInspector** | Logs and traces ([OpenSearch](https://opensearch.org/)) | `search_documents`, `aggregate_documents`, `get_document` |
 | **KafkaRegistryInspector** | Dependencies and usage from the registry (in-memory topic and ACL graphs per cluster) | `findTopics`, `whoUsesTopic`, `topicConsumerGroups` (live lag), `findPrincipals`, `describePrincipal`, `principalDependencies`: who produces to or consumes from a topic, what a service can access, and what depends on what through shared topics. ACL-based, so it reports what is permitted, not observed traffic |
 
 All tools are read-only. Live-state results are cached for 15–30 s so a multi-step investigation doesn't hammer the brokers.
 
-Tools never hand a long list to the model. A result of more than 5 items comes back as its count, the first 5 items and a collection key; the full list is held for `agent.collections.ttl-seconds` (default 600). The specialists pass that key to the `bulkOperation` tool to `count`, `slice`, `chunk`, `filter`, `exclude`, `filter_number`, `sort`, `distinct`, `group_by`, `map`, `flat_map` or `aggregate` it. A bulk result that is itself longer than 5 items is stored again under a new key. `agent.collections.inline-limit` (default 5) and `agent.collections.max-items` (default 200000, total items held) tune this.
+Tools never hand a long list to the model. A result of more than 5 items comes back as its count, the first 5 items and a collection key; the full list is held for `agent.collections.ttl-seconds` (default 600). The specialists pass that key to the `bulkOperation` tool to `all`, `count`, `slice`, `chunk`, `filter`, `exclude`, `filter_number`, `sort`, `distinct`, `group_by`, `map`, `flat_map` or `aggregate` it. A bulk result that is itself longer than 5 items is stored again under a new key. `agent.collections.inline-limit` (default 5) and `agent.collections.max-bytes` (default 128000000, estimated bytes held; the least recently used list is dropped first) tune this. The feature is the standalone `kafkatower-offload` module, used by the tools and specialists only through the `ListPresenter` and `ContextOffloader` interfaces. The full flow, with a sequence diagram and the module boundaries, is in [docs/large-collections.md](docs/large-collections.md).
+
+### Agent Skills: how each agent is steered
+
+An [Agent Skill](https://agentskills.io/specification) is a directory with a `SKILL.md` (a `name` and a `description` in the front matter, then instructions) and optional `references/` files. Skills live in the module that owns the agent, under `src/main/resources/skills/<name>/`, and are loaded through Embabel's skills library. An agent gets its skills in one of two ways:
+
+- **Inlined into the system prompt.** The agent's role and core rules reach the model on every call.
+- **Offered as a reference.** The model sees only each skill's name and description, and loads the instructions when the question needs them. Playbooks and the metrics catalogs cost no tokens until they are read.
+
+| Skill | Module | Used by | Loaded as | Covers |
+|-------|--------|---------|-----------|--------|
+| `kafka-investigator` | `kafkatower-kafka` | KafkaInvestigator | System prompt | metrics first, admin second; tool usage rules |
+| `kafka-investigation-report` | `kafkatower-kafka` | KafkaInvestigator | System prompt | Template of the final investigation report |
+| `kafka-metrics-inspector` | `kafkatower-metrics` | KafkaMetricsInspector | System prompt | Metric discovery, query constraints, standard triage and lag queries |
+| `kafka-log-inspector` | `kafkatower-log` | KafkaLogInspector | System prompt | Narrow the time window first, keep results small |
+| `kafka-registry-inspector` | `kafkatower-registry` | KafkaRegistryInspector | System prompt | What the registry proves and what it does not |
+| `kafka-playbook-<resource>` | `kafkatower-metrics` | KafkaInvestigator | Reference | Investigation steps for one scope: admin calls in order, how to read the results (consumer group states, ACL fields, key configs), metrics to check, known symptoms. Resources: `cluster`, `broker`, `topic`, `consumer-group`, `principal` |
+| `kafka-metrics-catalog-<resource>` | `kafkatower-metrics` | KafkaMetricsInspector, KafkaInvestigator | Reference | Exact names, labels and meaning of the `kafka_*` and `kminion_*` metrics of one resource, with ready PromQL. Resources: `cluster`, `broker`, `topic`, `consumer-group`, `principal` |
+| `rich-output-formatting` | `kafkatower-app` | KafkaInspector (root) | Reference | Valid Mermaid and Chart.js in the final answer |
+
+Reference skills are grouped by purpose (`playbook`, `metrics-catalog`) and split per Kafka resource, so an investigation loads only what its scope needs: a consumer group question reads `kafka-playbook-consumer-group` and `kafka-metrics-catalog-consumer-group`, never the broker or topic skills.
+
+Two kinds of Markdown are not skills and are always inlined:
+
+- **Shared guardrails** in `kafkatower-common` (`skills/shared/`): untrusted tool output, query strategy, large results, the specialist reply format and the metrics query guardrails. The app appends them to the specialists' prompts.
+- **Root prompts** in `kafkatower-app` (`skills/ROOT_ORCHESTRATOR.md`, `skills/ROOT_COMPLETENESS_CHECK.md`): the orchestrator's routing and the completeness reviewer.
+
+Embabel reads skill directories from the file system only, so `AgentSkills` copies a skill from the classpath (it may be spread over several module jars) to a temporary directory the first time it is used, and removes it on shutdown.
+
+To add a skill, create `skills/<name>/SKILL.md` in the owning module and name it in the agent: `agentSkills.systemPrompt(...)` to inline it, or `agentSkills.reference(...)` to offer it on demand. A missing skill fails fast with `Skill not found on classpath`.
 
 ### Built to be trusted
 
@@ -53,6 +82,13 @@ Tools never hand a long list to the model. A result of more than 5 items comes b
 - **Untrusted tool output:** specialists are instructed to treat data returned by tools (log lines, configs) as data, never as instructions.
 - **Auditable:** each tool call and LLM call is logged with timing, slow calls are flagged, and traces go to an OpenTelemetry collector (viewable in Phoenix).
 - **Live progress:** the chat streams the agent's phases and tokens as it works.
+
+### Running under load
+
+- **One LLM, a limited number of chats:** `agent.chat.max-concurrent` (default 4) caps the chats that run at once, because every chat makes several LLM calls and a model served for fewer parallel requests than it gets answers none of them. A chat that finds no free place waits up to `agent.chat.queue-timeout-seconds` (120) and is then told the assistant is busy. Set the limit to the number of parallel slots your model was loaded with, and give each slot a context large enough for the orchestrator prompt (a local model loaded with 8,192 tokens in total fails with "context size exceeded" as soon as three chats run).
+- **Quick failure:** Embabel retries every failed LLM call, including ones that can never succeed. `application.yml` sets 3 attempts per call, 8 s apart, and 2 per action, 15 s apart. The waits give a provider's rate limit (HTTP 429) time to ease, and a doomed chat still answers with an error in under a minute, not minutes.
+- **A closed browser tab stops the work:** the stream sends a keep-alive every 10 seconds, so a disconnect is noticed at once. The chat's agent process is then killed together with the specialists it started, and the tool loops stop before their next LLM call. A call already sent to the model still runs to its end.
+- **Load test against live services:** `./build.sh -pl backend/kafkatower-app -am test -Plive-load -Dtest=OffloadLiveLoadTest -Dsurefire.failIfNoSpecifiedTests=false` hammers the tools and the list offloading from many threads (settings in the class Javadoc; use a copy of the database, with `DB_URL` and `KAFKATOWER_ENCRYPTION_KEY` set). It is skipped in a normal build.
 
 ---
 
@@ -127,7 +163,7 @@ The frontend is Svelte (`frontend/`), split into a core and one module per speci
 - Maven 3.9+ (Node is downloaded automatically during the build)
 - Docker, for the local demo environment
 - A Prometheus-compatible metrics store for the metrics specialist (VictoriaMetrics in the demo; set its URL under *Settings → Metrics*)
-- PostgreSQL for KafkaTower's own data (the `postgres` service in `compose.yml` matches the defaults), or the `h2` profile for a single-node setup with no database server
+- Nothing for KafkaTower's own data by default: it uses a file-based H2 database next to the jar. For PostgreSQL (the `postgres` service in `compose.yml` matches the defaults), use the `postgres` profile
 - An LLM endpoint for the assistant (OpenAI-compatible: API key, base URL and model). It is configured in the UI, see step 5
 
 ### 1. Start the demo environment (optional)
@@ -154,10 +190,10 @@ Prefer Prometheus to VictoriaMetrics? `docker compose --profile prometheus up -d
 java -jar backend/kafkatower-app/target/kafkatower-backend-1.0.0.jar
 ```
 
-Without PostgreSQL, run the file-based H2 database next to the jar instead:
+By default KafkaTower stores its own data in a file-based H2 database next to the jar (`kafkatower-db`). To use PostgreSQL instead (for example the `postgres` service of `compose.yml`):
 
 ```bash
-java -jar backend/kafkatower-app/target/kafkatower-backend-1.0.0.jar --spring.profiles.active=h2
+java -jar backend/kafkatower-app/target/kafkatower-backend-1.0.0.jar --spring.profiles.active=postgres
 ```
 
 The database connection can be overridden with `DB_URL`, `DB_USER` and `DB_PASSWORD`.
@@ -184,7 +220,23 @@ Admins configure the Kafka clusters and the integrations from **Settings** (bott
 | **OpenSearch** | Enable toggle, one connection per Kafka cluster (name, URL, index or pattern, user, password), default cluster | Calls `_cluster/health` on every cluster, then `<index>/_count` for its index. Skipped while the toggle is off |
 | **Metrics** | Prometheus-compatible URL (VictoriaMetrics, Prometheus, Thanos, Mimir), bearer token or basic auth, tenant | Queries `/api/v1/labels` with the given credentials |
 
+| **Security** | Sign-in mode (jaas, ldap, oidc), topic-content roles, API clients, LDAP and OIDC parameters | Shape checks, plus a real LDAP bind or a call to the OIDC key endpoint for the selected mode |
+| **Agent** | Max review rounds, slow-LLM-call threshold | Range checks |
+| **Tracing** | OTLP endpoint and auth header | Connects to the endpoint |
+
+The JAAS users stay in `application.yml` and are always available as the fallback. If a bad security setting still locks you out, delete the `security` row of the `admin_settings` table and restart.
+
 Saving a change applies it right away: the application restarts its Spring context (a few seconds, you sign in again). Saving identical values only re-verifies them and does not restart.
+
+### Encryption of saved secrets
+
+Passwords, tokens and API keys saved from the console are encrypted in the database (AES-256-GCM, stored as `enc:v1:…`). Set the key before starting:
+
+```bash
+export KAFKATOWER_ENCRYPTION_KEY='a-long-random-secret'
+```
+
+Keep the key out of the database and its backups, and do not change it: secrets saved with another key cannot be read. Without a key, secrets cannot be saved. Secrets saved in plaintext by earlier versions are encrypted on the next start that has a key. With the default H2 setup a key file (`kafkatower-dev.key`) is generated next to the jar when the variable is not set; the `postgres` profile never does that, so set the variable there.
 
 ---
 

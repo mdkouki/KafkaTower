@@ -36,9 +36,12 @@ class ShippedSkillsTest {
     @Test
     void everyExpectedSkillIsShipped() throws IOException {
         assertThat(shippedSkillNames()).containsExactlyInAnyOrder(
-                "kafka-admin-reference", "kafka-investigation-playbooks", "kafka-investigation-report",
-                "kafka-investigator", "kafka-log-inspector", "kafka-metrics-catalog", "kafka-metrics-inspector",
-                "kafka-metrics-queries", "kafka-registry-inspector", "rich-output-formatting");
+                "kafka-investigation-report", "kafka-investigator", "kafka-log-inspector",
+                "kafka-metrics-catalog-broker", "kafka-metrics-catalog-cluster",
+                "kafka-metrics-catalog-consumer-group", "kafka-metrics-catalog-principal",
+                "kafka-metrics-catalog-topic", "kafka-metrics-inspector", "kafka-playbook-broker",
+                "kafka-playbook-cluster", "kafka-playbook-consumer-group", "kafka-playbook-principal",
+                "kafka-playbook-topic", "kafka-registry-inspector", "rich-output-formatting");
     }
 
     @Test

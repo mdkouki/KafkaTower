@@ -2,7 +2,7 @@ package com.lynra.kafkatower.tools;
 
 import com.embabel.agent.api.annotation.EmbabelComponent;
 import com.embabel.agent.api.annotation.LlmTool;
-import com.lynra.kafkatower.collections.CollectionPresenter;
+import com.lynra.kafkatower.offload.ListPresenter;
 import com.lynra.kafkatower.config.ConditionalOnAssistantEnabled;
 import com.lynra.kafkatower.model.AclGroupGrant;
 import com.lynra.kafkatower.model.ClusterAclGraph;
@@ -44,10 +44,10 @@ public class RegistryQueryTools {
     private final TopicGraphStore topicStore;
     private final AclGraphStore aclStore;
     private final TopicGroupLagService groupLags;
-    private final CollectionPresenter presenter;
+    private final ListPresenter presenter;
 
     public RegistryQueryTools(TopicGraphStore topicStore, AclGraphStore aclStore, TopicGroupLagService groupLags,
-                              CollectionPresenter presenter) {
+                              ListPresenter presenter) {
         this.topicStore = topicStore;
         this.aclStore = aclStore;
         this.groupLags = groupLags;
@@ -60,7 +60,6 @@ public class RegistryQueryTools {
             The regex is a Java regular expression applied unanchored (it matches anywhere in the
             name); anchor it yourself when needed, e.g. "^orders\\." for a prefix, "\\.dlq$" for a
             suffix, "^(orders|payments)\\..*" for several prefixes.
-            Lists longer than 5 come back as a count, a 5-item snippet and a collection key for bulkOperation.
             Parameter clusterName: name of the Kafka cluster.
             Parameter regex: required, non-empty Java regex matched against topic names.
             """)

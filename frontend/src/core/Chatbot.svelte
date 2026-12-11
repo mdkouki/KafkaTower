@@ -2,6 +2,9 @@
   import { afterUpdate, onMount } from 'svelte';
   import { fade, fly, scale } from 'svelte/transition';
   import { motionParams } from './motion.js';
+  import { modal } from './modal.js';
+  import { PANEL_AXES, initialPanelSize, sizeAfterDrag, sizeAfterKey } from './panelResize.js';
+  import Spinner from './Spinner.svelte';
   import { readSseEvents } from './sse.js';
   import { marked } from 'marked';
   import DOMPurify from 'dompurify';
@@ -48,11 +51,11 @@
     const language = (lang || '').trim().toLowerCase();
     if (language === 'mermaid') {
       const id = 'mmd-' + generateUUID();
-      return `<div class="mermaid-block clickable" id="${id}" title="Click to enlarge" data-mermaid-src="${encodeURIComponent(text)}"><span class="mermaid-loading">Rendering diagram…</span></div>`;
+      return `<div class="mermaid-block clickable" id="${id}" role="button" tabindex="0" aria-label="Enlarge diagram" title="Click to enlarge" data-mermaid-src="${encodeURIComponent(text)}"><span class="mermaid-loading">Rendering diagram…</span></div>`;
     }
     if (language === 'chart') {
       const id = 'chart-' + generateUUID();
-      return `<div class="chart-block"><canvas id="${id}" class="clickable" title="Click to enlarge" data-chart-spec="${encodeURIComponent(text)}"></canvas></div>`;
+      return `<div class="chart-block"><canvas id="${id}" class="clickable" role="button" tabindex="0" aria-label="Enlarge chart" title="Click to enlarge" data-chart-spec="${encodeURIComponent(text)}"></canvas></div>`;
     }
     const known = hljs.getLanguage(language) ? language : 'plaintext';
     const highlighted = hljs.highlight(text, { language: known }).value;
@@ -126,10 +129,6 @@
     lightbox = null;
   }
 
-  function handleLightboxKeydown(e) {
-    if (e.key === 'Escape') closeLightbox();
-  }
-
   function handleRichContentClick(e) {
     const mermaidEl = e.target.closest('.mermaid-block[data-mermaid-src]');
     if (mermaidEl) {
@@ -144,6 +143,15 @@
         // malformed spec — ignore the click rather than open a broken lightbox
       }
     }
+  }
+
+  const RICH_CONTENT_TARGETS = '.mermaid-block[data-mermaid-src], canvas[data-chart-spec]';
+  const ACTIVATION_KEYS = ['Enter', ' '];
+
+  function handleRichContentKeydown(e) {
+    if (!ACTIVATION_KEYS.includes(e.key) || !e.target.matches(RICH_CONTENT_TARGETS)) return;
+    e.preventDefault();
+    handleRichContentClick(e);
   }
 
   // Svelte action: mounts a full-size render of the lightbox content into `node`.
@@ -247,38 +255,33 @@
     }
   }
 
-  let panelWidth = 380;
-  let panelHeight = 520;
-  let resizeStartX = 0;
-  let resizeStartY = 0;
-  let resizeStartW = 380;
-  let resizeStartH = 520;
-  let resizeEdge = '';
+  let panelSize = initialPanelSize();
+  let resizeDrag = null; // { axes, startX, startY, startSize } while a handle is being dragged
 
-  function startResize(e, edge) {
-    resizeEdge = edge;
-    resizeStartX = e.clientX;
-    resizeStartY = e.clientY;
-    resizeStartW = panelWidth;
-    resizeStartH = panelHeight;
-    e.preventDefault();
-    window.addEventListener('mousemove', doResize);
-    window.addEventListener('mouseup', endResize);
+  function startResize(event, axes) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+    resizeDrag = { axes, startX: event.clientX, startY: event.clientY, startSize: panelSize };
   }
 
-  function doResize(e) {
-    if (resizeEdge.includes('h')) {
-      panelWidth = Math.min(Math.max(resizeStartW + (resizeStartX - e.clientX), 320), 900);
-    }
-    if (resizeEdge.includes('v')) {
-      panelHeight = Math.min(Math.max(resizeStartH + (resizeStartY - e.clientY), 300), 820);
+  function doResize(event) {
+    if (!resizeDrag) return;
+    const startPointer = { width: resizeDrag.startX, height: resizeDrag.startY };
+    const pointer = { width: event.clientX, height: event.clientY };
+    for (const axis of resizeDrag.axes) {
+      panelSize = { ...panelSize, [axis]: sizeAfterDrag(axis, resizeDrag.startSize[axis], startPointer[axis], pointer[axis]) };
     }
   }
 
   function endResize() {
-    resizeEdge = '';
-    window.removeEventListener('mousemove', doResize);
-    window.removeEventListener('mouseup', endResize);
+    resizeDrag = null;
+  }
+
+  function resizeWithKey(event, axis) {
+    const size = sizeAfterKey(axis, panelSize[axis], event.key);
+    if (size === null) return;
+    event.preventDefault();
+    panelSize = { ...panelSize, [axis]: size };
   }
 
   function renderMarkdown(text) {
@@ -376,6 +379,7 @@
   }
 
   function clearChat() {
+    if (!confirm('Clear this conversation? The assistant will forget its context.')) return;
     messages = [];
     sessionId = generateUUID();
   }
@@ -422,17 +426,21 @@
   }
 </script>
 
-<!-- Floating button -->
-<button class="chat-fab" class:active={isOpen} on:click={toggle} aria-label="Open AI chat assistant">
+<button
+  type="button"
+  class="chat-fab"
+  class:active={isOpen}
+  on:click={toggle}
+  aria-label={isOpen ? 'Close AI chat assistant' : 'Open AI chat assistant'}
+  aria-expanded={isOpen}
+>
   {#if isOpen}
-    <!-- X icon -->
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
       <line x1="18" y1="6" x2="6" y2="18"/>
       <line x1="6" y1="6" x2="18" y2="18"/>
     </svg>
   {:else}
-    <!-- Chat bubble icon -->
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
     </svg>
   {/if}
@@ -442,18 +450,59 @@
 {#if isOpen}
   <div
     class="chat-panel"
-    style:width="{panelWidth}px"
-    style:height="{panelHeight}px"
+    role="dialog"
+    aria-label="Kafka Assistant"
+    style:width="{panelSize.width}px"
+    style:height="{panelSize.height}px"
     in:fly={motionParams({ y: 16, duration: 220 })}
     out:fade={motionParams({ duration: 150 })}
   >
-    <div class="resize-handle resize-left"   on:mousedown={e => startResize(e, 'h')}></div>
-    <div class="resize-handle resize-top"    on:mousedown={e => startResize(e, 'v')}></div>
-    <div class="resize-handle resize-corner" on:mousedown={e => startResize(e, 'hv')}></div>
+    <!-- A focusable separator is a widget (ARIA window splitter); Svelte's a11y lint only knows it as static. -->
+    <!-- svelte-ignore a11y-no-noninteractive-tabindex a11y-no-noninteractive-element-interactions -->
+    <div
+      class="resize-handle resize-left"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize chat width"
+      aria-valuemin={PANEL_AXES.width.min}
+      aria-valuemax={PANEL_AXES.width.max}
+      aria-valuenow={panelSize.width}
+      tabindex="0"
+      on:pointerdown={(e) => startResize(e, ['width'])}
+      on:pointermove={doResize}
+      on:pointerup={endResize}
+      on:pointercancel={endResize}
+      on:keydown={(e) => resizeWithKey(e, 'width')}
+    ></div>
+    <!-- A focusable separator is a widget (ARIA window splitter); Svelte's a11y lint only knows it as static. -->
+    <!-- svelte-ignore a11y-no-noninteractive-tabindex a11y-no-noninteractive-element-interactions -->
+    <div
+      class="resize-handle resize-top"
+      role="separator"
+      aria-orientation="horizontal"
+      aria-label="Resize chat height"
+      aria-valuemin={PANEL_AXES.height.min}
+      aria-valuemax={PANEL_AXES.height.max}
+      aria-valuenow={panelSize.height}
+      tabindex="0"
+      on:pointerdown={(e) => startResize(e, ['height'])}
+      on:pointermove={doResize}
+      on:pointerup={endResize}
+      on:pointercancel={endResize}
+      on:keydown={(e) => resizeWithKey(e, 'height')}
+    ></div>
+    <div
+      class="resize-handle resize-corner"
+      aria-hidden="true"
+      on:pointerdown={(e) => startResize(e, ['width', 'height'])}
+      on:pointermove={doResize}
+      on:pointerup={endResize}
+      on:pointercancel={endResize}
+    ></div>
     <div class="chat-header">
       <div class="chat-title">
         <div class="chat-avatar">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="8" r="4"/>
             <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
           </svg>
@@ -471,8 +520,8 @@
       </div>
       <div class="chat-header-actions">
         {#if messages.length > 0}
-          <button class="icon-btn" on:click={clearChat} title="Clear conversation">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <button type="button" class="icon-btn" on:click={clearChat} title="Clear Conversation" aria-label="Clear Conversation">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="3 6 5 6 21 6"/>
               <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
               <path d="M10 11v6M14 11v6"/>
@@ -480,8 +529,8 @@
             </svg>
           </button>
         {/if}
-        <button class="icon-btn" on:click={toggle} title="Close">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <button type="button" class="icon-btn" on:click={toggle} title="Close Chat" aria-label="Close Chat">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
             <line x1="18" y1="6" x2="6" y2="18"/>
             <line x1="6" y1="6" x2="18" y2="18"/>
           </svg>
@@ -489,10 +538,19 @@
       </div>
     </div>
 
-    <div class="chat-messages" bind:this={chatMessagesEl} on:click={handleRichContentClick}>
+    <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
+    <div
+      class="chat-messages contain-scroll"
+      role="log"
+      aria-label="Conversation"
+      aria-busy={isLoading}
+      bind:this={chatMessagesEl}
+      on:click={handleRichContentClick}
+      on:keydown={handleRichContentKeydown}
+    >
       {#if messages.length === 0}
         <div class="chat-empty">
-          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="1.2">
+          <svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="1.2">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
           </svg>
           {#if assistantEnabled}
@@ -506,7 +564,7 @@
           <div class="msg-row" class:user={msg.role === 'user'} class:assistant={msg.role === 'assistant'}>
             {#if msg.role === 'assistant'}
               <div class="msg-icon">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <circle cx="12" cy="8" r="4"/>
                   <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
                 </svg>
@@ -523,23 +581,29 @@
                 {#if !msg.streaming && !msg.error}
                   <div class="feedback-row">
                     <button
+                      type="button"
                       class="feedback-btn"
                       class:active={msg.feedback === 'UP'}
-                      title="Good answer"
+                      title="Good Answer"
+                      aria-label="Good Answer"
+                      aria-pressed={msg.feedback === 'UP'}
                       on:click|stopPropagation={() => submitFeedback(msg, msg.feedback === 'UP' ? null : 'UP')}
                     >
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill={msg.feedback === 'UP' ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2">
+                      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill={msg.feedback === 'UP' ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2">
                         <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"/>
                         <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/>
                       </svg>
                     </button>
                     <button
+                      type="button"
                       class="feedback-btn"
                       class:active={msg.feedback === 'DOWN'}
-                      title="Bad answer"
+                      title="Bad Answer"
+                      aria-label="Bad Answer"
+                      aria-pressed={msg.feedback === 'DOWN'}
                       on:click|stopPropagation={() => submitFeedback(msg, msg.feedback === 'DOWN' ? null : 'DOWN')}
                     >
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill={msg.feedback === 'DOWN' ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2" style="transform:rotate(180deg)">
+                      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill={msg.feedback === 'DOWN' ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2" style="transform:rotate(180deg)">
                         <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"/>
                         <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/>
                       </svg>
@@ -558,7 +622,7 @@
 
     {#if statusText}
       <div class="chat-status-bar" role="status" aria-live="polite">
-        <span class="status-spinner"></span>
+        <Spinner size={12} />
         {statusText}
       </div>
     {/if}
@@ -567,6 +631,9 @@
       <textarea
         bind:this={inputEl}
         class="chat-input"
+        name="chatMessage"
+        aria-label="Message"
+        autocomplete="off"
         bind:value={inputText}
         on:keydown={handleKeydown}
         placeholder={assistantEnabled ? 'Ask about Kafka topics, groups, dependencies…' : 'Assistant not configured'}
@@ -574,15 +641,16 @@
         disabled={isLoading || !assistantEnabled}
       ></textarea>
       <button
+        type="button"
         class="send-btn"
         on:click={sendMessage}
         disabled={!inputText.trim() || isLoading || !assistantEnabled}
         aria-label="Send message"
       >
         {#if isLoading}
-          <span class="send-spinner"></span>
+          <span class="send-spinner" aria-hidden="true"></span>
         {:else}
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <line x1="22" y1="2" x2="11" y2="13"/>
             <polygon points="22 2 15 22 11 13 2 9 22 2"/>
           </svg>
@@ -592,26 +660,24 @@
   </div>
 {/if}
 
-<svelte:window on:keydown={handleLightboxKeydown} />
-
 <!-- Full-size diagram/chart lightbox -->
 {#if lightbox}
-  <!-- svelte-ignore a11y-click-events-have-key-events -->
-  <!-- svelte-ignore a11y-no-static-element-interactions -->
   <div
-    class="overlay"
-    on:click={(e) => { if (e.target === e.currentTarget) closeLightbox(); }}
+    class="overlay contain-scroll"
+    role="presentation"
+    on:click|self={closeLightbox}
     transition:fade={motionParams({ duration: 180 })}
   >
     <div
-      class="lightbox-content"
+      class="lightbox-content contain-scroll"
       role="dialog"
       aria-modal="true"
       aria-label="Enlarged diagram"
+      use:modal={closeLightbox}
       transition:scale={motionParams({ start: 0.94, duration: 220 })}
     >
-      <button class="close-btn" on:click={closeLightbox} aria-label="Close">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+      <button type="button" class="close-btn" on:click={closeLightbox} aria-label="Close Enlarged View">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
           <line x1="18" y1="6" x2="6" y2="18"/>
           <line x1="6" y1="6" x2="18" y2="18"/>
         </svg>
@@ -624,20 +690,20 @@
 <style>
   .chat-fab {
     position: fixed;
-    bottom: 24px;
-    right: 24px;
+    bottom: max(24px, env(safe-area-inset-bottom));
+    right: max(24px, env(safe-area-inset-right));
     width: 48px;
     height: 48px;
     border-radius: 50%;
     background: var(--gradient-accent);
-    color: #081019;
+    color: var(--color-on-accent);
     border: none;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     box-shadow: var(--shadow-lg);
-    z-index: 300;
+    z-index: var(--z-chat);
     transition: transform var(--duration-fast) var(--ease-spring), box-shadow var(--duration-base) ease, background var(--duration-base) ease;
   }
 
@@ -659,16 +725,18 @@
 
   .chat-panel {
     position: fixed;
-    bottom: 92px;
-    right: 28px;
+    bottom: calc(max(24px, env(safe-area-inset-bottom)) + 68px);
+    right: max(28px, env(safe-area-inset-right));
+    max-width: calc(100vw - 32px);
+    max-height: calc(100dvh - 116px);
     background: var(--glass-bg);
     backdrop-filter: blur(var(--glass-blur));
     border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg), var(--shadow-glow);
+    box-shadow: var(--shadow-lg), var(--highlight-top);
     display: flex;
     flex-direction: column;
-    z-index: 299;
+    z-index: calc(var(--z-chat) + 1);
     overflow: hidden;
   }
 
@@ -696,7 +764,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #081019;
+    color: var(--color-on-accent);
     flex-shrink: 0;
   }
 
@@ -712,8 +780,8 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    font-size: 11px;
-    color: var(--color-text-muted);
+    font-size: 12px;
+    color: var(--color-text-secondary);
     margin-top: 1px;
   }
 
@@ -730,6 +798,18 @@
   @keyframes pulse {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.4; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .status-dot.typing,
+    .typing-dots span,
+    .cursor,
+    .send-spinner {
+      animation: none;
+    }
+
+    .typing-dots span { opacity: 0.8; }
+    .send-spinner { border-color: var(--color-on-accent); }
   }
 
   .chat-header-actions {
@@ -810,7 +890,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #081019;
+    color: var(--color-on-accent);
     flex-shrink: 0;
   }
 
@@ -862,8 +942,8 @@
 
   .msg-bubble :global(.msg-content code) {
     font-family: var(--font-mono);
-    font-size: 11.5px;
-    background: rgba(255, 255, 255, 0.08);
+    font-size: 12px;
+    background: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
     padding: 1px 5px;
     border-radius: 4px;
   }
@@ -880,7 +960,7 @@
     background: none;
     padding: 0;
     color: var(--color-text-primary);
-    font-size: 11.5px;
+    font-size: 12px;
     border-radius: 0;
   }
 
@@ -928,13 +1008,13 @@
     opacity: 0.85;
   }
   .msg-bubble :global(.msg-content .mermaid-loading) {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--color-text-muted);
   }
   .msg-bubble :global(.msg-content .mermaid-error),
   .msg-bubble :global(.msg-content .chart-error) {
-    font-size: 11.5px;
-    color: #b91c1c;
+    font-size: 12px;
+    color: var(--color-danger);
   }
 
   .msg-bubble :global(.msg-content .chart-block) {
@@ -961,7 +1041,7 @@
 
   .msg-row.user .msg-bubble {
     background: var(--gradient-accent);
-    color: #081019;
+    color: var(--color-on-accent);
     border-bottom-right-radius: 4px;
   }
 
@@ -973,8 +1053,8 @@
   }
 
   .msg-bubble.error {
-    background: rgba(248, 113, 113, 0.1);
-    border-color: rgba(248, 113, 113, 0.35);
+    background: var(--color-danger-soft);
+    border-color: var(--color-danger-border);
     color: var(--color-danger);
   }
 
@@ -1024,20 +1104,10 @@
     align-items: center;
     gap: 7px;
     padding: 6px 16px;
-    font-size: 11.5px;
-    color: var(--color-text-muted);
+    font-size: 12px;
+    color: var(--color-text-secondary);
     border-top: 1px solid var(--color-border);
     background: var(--color-surface);
-    flex-shrink: 0;
-  }
-
-  .status-spinner {
-    width: 10px;
-    height: 10px;
-    border: 1.5px solid var(--color-border);
-    border-top-color: var(--color-accent);
-    border-radius: 50%;
-    animation: spin 0.7s linear infinite;
     flex-shrink: 0;
   }
 
@@ -1061,18 +1131,15 @@
     color: var(--color-text-primary);
     background: var(--color-surface-hover);
     resize: none;
-    outline: none;
     line-height: 1.45;
     max-height: 100px;
     overflow-y: auto;
     transition: border-color 0.15s, box-shadow 0.15s;
   }
 
-  .chat-input:focus {
+  .chat-input:focus-visible {
     border-color: var(--color-accent);
     box-shadow: 0 0 0 3px var(--color-accent-light);
-    background: white;
-    color: #000;
   }
 
   .chat-input:disabled {
@@ -1086,7 +1153,7 @@
     border-radius: 10px;
     border: none;
     background: var(--gradient-accent);
-    color: #081019;
+    color: var(--color-on-accent);
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -1109,8 +1176,8 @@
   .send-spinner {
     width: 14px;
     height: 14px;
-    border: 2px solid rgba(8, 16, 25, 0.3);
-    border-top-color: #081019;
+    border: 2px solid color-mix(in srgb, var(--color-on-accent) 30%, transparent);
+    border-top-color: var(--color-on-accent);
     border-radius: 50%;
     animation: spin 0.7s linear infinite;
   }
@@ -1123,6 +1190,7 @@
   .resize-handle {
     position: absolute;
     z-index: 10;
+    touch-action: none;
   }
 
   .resize-left {
@@ -1153,9 +1221,17 @@
   }
 
   .resize-handle:hover,
-  .resize-handle:active {
-    background: var(--color-accent);
-    opacity: 0.25;
+  .resize-handle:active,
+  .resize-handle:focus-visible {
+    background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+
+  .resize-handle:focus-visible { outline-offset: -2px; }
+
+  @media (pointer: coarse) {
+    .resize-left { width: 14px; }
+    .resize-top { height: 14px; }
+    .resize-corner { width: 24px; height: 24px; }
   }
 
   /* Feedback buttons — visible only on msg-row hover */
@@ -1167,7 +1243,8 @@
     transition: opacity 0.15s ease;
   }
 
-  .msg-row:hover .feedback-row {
+  .msg-row:hover .feedback-row,
+  .feedback-row:focus-within {
     opacity: 1;
   }
 
@@ -1196,7 +1273,7 @@
   .feedback-btn.active {
     color: var(--color-accent);
     border-color: var(--color-accent);
-    background: var(--color-accent-light, rgba(79,70,229,0.08));
+    background: var(--color-accent-light);
   }
 
   /* Full-size diagram/chart lightbox — mirrors the .overlay/.close-btn idiom
@@ -1204,9 +1281,9 @@
   .overlay {
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.6);
+    background: var(--scrim);
     backdrop-filter: blur(4px);
-    z-index: 1000;
+    z-index: var(--z-lightbox);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1221,9 +1298,9 @@
     border-radius: var(--radius-lg, 12px);
     padding: 28px;
     max-width: 92vw;
-    max-height: 88vh;
+    max-height: 88dvh;
     overflow: auto;
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow-lg), var(--highlight-top);
   }
 
   .close-btn {
@@ -1264,6 +1341,6 @@
 
   .lightbox-render :global(canvas) {
     width: 80vw !important;
-    height: 70vh !important;
+    height: 70dvh !important;
   }
 </style>

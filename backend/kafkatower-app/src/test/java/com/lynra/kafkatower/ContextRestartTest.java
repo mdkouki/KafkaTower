@@ -50,6 +50,7 @@ class ContextRestartTest {
     void savingTheLlmSettingsRestartsTheContextWithTheAssistantOn() {
         ConfigurableApplicationContext first = SpringApplication.run(KafkaTowerApplication.class,
                 "--restart.probe=true",
+                "--kafkatower.encryption.key=test-key",
                 "--spring.main.web-application-type=none",
                 "--spring.datasource.url=jdbc:h2:mem:contextrestarttestdb;DB_CLOSE_DELAY=-1",
                 "--spring.datasource.driver-class-name=org.h2.Driver",

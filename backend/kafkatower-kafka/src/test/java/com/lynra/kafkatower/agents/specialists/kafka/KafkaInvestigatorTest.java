@@ -2,7 +2,7 @@ package com.lynra.kafkatower.agents.specialists.kafka;
 
 import com.embabel.agent.api.common.Ai;
 import com.lynra.kafkatower.agents.specialists.config.MetricsBackend;
-import com.lynra.kafkatower.collections.LargeResultGuard;
+import com.lynra.kafkatower.offload.ContextOffloader;
 import com.lynra.kafkatower.tools.KafkaAdminClientTools;
 import com.lynra.kafkatower.utils.AgentSkills;
 import com.lynra.kafkatower.utils.CachedTools;
@@ -21,8 +21,18 @@ class KafkaInvestigatorTest {
     private final MetricsBackend metricsBackend = mock(MetricsBackend.class);
     private final Ai ai = mock(Ai.class);
     private final KafkaInvestigator investigator = new KafkaInvestigator(mock(KafkaAdminClientTools.class),
-            mock(AgentSkills.class), mock(CachedTools.class), mock(LargeResultGuard.class), metricsBackend, 15_000L);
+            mock(AgentSkills.class), mock(CachedTools.class), mock(ContextOffloader.class), metricsBackend, 15_000L);
     private final InvestigationQuestion question = new InvestigationQuestion("how many topics?");
+
+    @Test
+    void narrowingIsSkippedWithoutAnyLlmCallWhenTheMetricsBackendIsUnavailable() {
+        when(metricsBackend.isAvailable()).thenReturn(false);
+
+        EntityNarrowing narrowing = investigator.narrowEntities(question, ai);
+
+        assertThat(narrowing.hasEntities()).isFalse();
+        verifyNoInteractions(ai);
+    }
 
     @Test
     void metricsStepIsSkippedWithoutAnyLlmCallWhenTheAdminFindingsFullyAnswerTheQuestion() {

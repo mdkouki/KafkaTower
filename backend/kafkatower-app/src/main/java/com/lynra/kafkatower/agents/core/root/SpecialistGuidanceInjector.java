@@ -1,6 +1,7 @@
 package com.lynra.kafkatower.agents.core.root;
 
 import com.lynra.kafkatower.config.ConditionalOnAssistantEnabled;
+import com.lynra.kafkatower.offload.ContextOffloader;
 import com.lynra.kafkatower.agents.core.specialist.Specialist;
 import com.lynra.kafkatower.utils.SkillLoader;
 import org.springframework.stereotype.Component;
@@ -8,6 +9,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 // Lives in kafkatower-app rather than in each specialist module on purpose: the shared guidance controls
 // how specialists may behave, which is an orchestration-layer decision. A specialist only loads its own
@@ -23,34 +25,29 @@ public class SpecialistGuidanceInjector {
                     "/skills/shared/UNTRUSTED_TOOL_OUTPUT.md",
                     "/skills/shared/METRICS_QUERY_GUARDRAILS.md",
                     "/skills/shared/QUERY_STRATEGY.md",
-                    "/skills/shared/LARGE_RESULTS.md",
                     "/skills/shared/SPECIALIST_REPLY_FORMAT.md"),
             "KafkaLogInspector", List.of(
                     "/skills/shared/UNTRUSTED_TOOL_OUTPUT.md",
                     "/skills/shared/QUERY_STRATEGY.md",
-                    "/skills/shared/LARGE_RESULTS.md",
                     "/skills/shared/SPECIALIST_REPLY_FORMAT.md"),
             "KafkaRegistryInspector", List.of(
                     "/skills/shared/UNTRUSTED_TOOL_OUTPUT.md",
                     "/skills/shared/QUERY_STRATEGY.md",
-                    "/skills/shared/LARGE_RESULTS.md",
                     "/skills/shared/SPECIALIST_REPLY_FORMAT.md"),
             "KafkaMetricsInspector", List.of(
                     "/skills/shared/UNTRUSTED_TOOL_OUTPUT.md",
                     "/skills/shared/METRICS_QUERY_GUARDRAILS.md",
                     "/skills/shared/QUERY_STRATEGY.md",
-                    "/skills/shared/LARGE_RESULTS.md",
                     "/skills/shared/SPECIALIST_REPLY_FORMAT.md")
     );
 
-    public SpecialistGuidanceInjector(List<Specialist<?, ?>> specialists) {
+    public SpecialistGuidanceInjector(List<Specialist<?, ?>> specialists, ContextOffloader contextOffloader) {
         for (Specialist<?, ?> specialist : specialists) {
             List<String> paths = SHARED_SKILLS_BY_SPECIALIST.get(specialist.name());
             if (paths == null || paths.isEmpty()) {
                 continue;
             }
-            String guidance = paths.stream()
-                    .map(SkillLoader::loadContent)
+            String guidance = Stream.concat(paths.stream().map(SkillLoader::loadContent), Stream.of(contextOffloader.guidance()))
                     .collect(Collectors.joining("\n\n"));
             specialist.applySharedGuidance(guidance);
         }

@@ -21,19 +21,26 @@ class KafkaMetricsInspectorSkillTest {
     }
 
     @Test
-    void onlyTheQueryAndCatalogSkillsAreOfferedOnDemandAndEveryReferenceIsReadable() {
+    void onlyTheCatalogSkillsAreOfferedOnDemandOnePerKafkaResource() {
         AgentSkills agentSkills = new AgentSkills();
         try {
-            Skills reference = agentSkills.reference(MetricsSkills.QUERIES, MetricsSkills.CATALOG);
+            Skills reference = agentSkills.reference(MetricsSkills.CATALOGS);
 
-            assertThat(reference.notes()).contains(MetricsSkills.QUERIES, MetricsSkills.CATALOG)
-                    .doesNotContain(KafkaMetricsInspector.SKILL);
-            for (String file : new String[]{"replication-health.md", "broker-saturation.md", "storage-and-traffic.md"}) {
-                assertThat(reference.readResource(MetricsSkills.QUERIES, "references", file)).contains("promql");
-            }
-            for (String file : new String[]{"kminion.md", "kafka-core.md", "kafka-extended.md"}) {
-                assertThat(reference.readResource(MetricsSkills.CATALOG, "references", file)).startsWith("# Catalog");
-            }
+            assertThat(reference.notes()).contains(MetricsSkills.CATALOGS.toArray(String[]::new))
+                    .doesNotContain(KafkaMetricsInspector.SKILL).doesNotContain("kafka-playbook");
+        } finally {
+            agentSkills.destroy();
+        }
+    }
+
+    @Test
+    void theConsumerGroupCatalogHasLagMetricsAndNothingFromOtherResources() {
+        AgentSkills agentSkills = new AgentSkills();
+        try {
+            String catalog = agentSkills.reference(MetricsSkills.CATALOGS).activate("kafka-metrics-catalog-consumer-group");
+
+            assertThat(catalog).contains("kminion_kafka_consumer_group_topic_lag", "```promql")
+                    .doesNotContain("kafka_cluster_partition").doesNotContain("kminion_kafka_broker_info");
         } finally {
             agentSkills.destroy();
         }

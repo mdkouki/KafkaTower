@@ -1,5 +1,9 @@
 package com.lynra.kafkatower.config;
 
+import com.lynra.kafkatower.crypto.EncryptionKeySource;
+import com.lynra.kafkatower.crypto.SecretCipher;
+import com.lynra.kafkatower.model.MetricsSettings;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringApplication;
 import org.springframework.mock.env.MockEnvironment;
@@ -190,5 +194,65 @@ class LlmSettingsEnvironmentPostProcessorTest {
 
         assertThat(env.getProperty("agent.metrics.url")).isNull();
         assertThat(env.getProperty("agent.mcp.os.enabled")).isNull();
+    }
+
+    @AfterEach
+    void resetEncryptionKey() {
+        SecretCipher.configureShared(null);
+    }
+
+    @Test
+    void encryptedSecretsAreDecryptedWithTheConfiguredKey() throws Exception {
+        SecretCipher cipher = new SecretCipher("test-key");
+        SecretCipher.configureShared("test-key");
+        String url = newDatabase();
+        save(url, cipher.encrypt("sk-123"), "http://llm.example/v1", "gpt-4o");
+        try (Connection c = DriverManager.getConnection(url, "sa", ""); Statement s = c.createStatement()) {
+            s.execute("CREATE TABLE admin_settings (section VARCHAR(32) PRIMARY KEY, payload CLOB)");
+            s.execute("INSERT INTO admin_settings VALUES ('metrics', "
+                    + quote(AdminSettingsStore.toJson(new MetricsSettings("http://vm:8428", "tok", "", "", ""))) + ")");
+        }
+        MockEnvironment env = new MockEnvironment()
+                .withProperty("spring.datasource.url", url)
+                .withProperty("spring.datasource.username", "sa")
+                .withProperty("spring.datasource.password", "")
+                .withProperty(EncryptionKeySource.KEY_PROPERTY, "test-key");
+
+        processor.postProcessEnvironment(env, new SpringApplication());
+
+        assertThat(env.getProperty("spring.ai.openai.api-key")).isEqualTo("sk-123");
+        assertThat(env.getProperty("agent.metrics.token")).isEqualTo("tok");
+    }
+
+    @Test
+    void savedSecurityAgentAndTracingSectionsOverrideTheYmlProperties() throws Exception {
+        String url = newDatabase();
+        try (Connection c = DriverManager.getConnection(url, "sa", ""); Statement s = c.createStatement()) {
+            s.execute("CREATE TABLE admin_settings (section VARCHAR(32) PRIMARY KEY, payload CLOB)");
+            s.execute("INSERT INTO admin_settings VALUES ('security', " + quote("{\"mode\":\"ldap\","
+                    + "\"topicContentRoles\":[\"ADMIN\",\"USER\"],"
+                    + "\"apiClients\":[{\"name\":\"ci\",\"token\":\"0123456789abcdef\"}],"
+                    + "\"ldap\":{\"url\":\"ldap://h\",\"base\":\"dc=x\",\"roleMappings\":{\"ADMIN\":\"grp\"}},"
+                    + "\"oidc\":{}}") + ")");
+            s.execute("INSERT INTO admin_settings VALUES ('agent', "
+                    + quote("{\"maxRounds\":5,\"slowCallWarningMs\":2000}") + ")");
+            s.execute("INSERT INTO admin_settings VALUES ('tracing', "
+                    + quote("{\"endpoint\":\"http://otel:4318/v1/traces\",\"authHeader\":\"Bearer t\"}") + ")");
+        }
+
+        MockEnvironment env = run(url);
+
+        assertThat(env.getProperty("app.security.mode")).isEqualTo("ldap");
+        assertThat(env.getProperty("app.security.topic-content-roles")).isEqualTo("ADMIN,USER");
+        assertThat(env.getProperty("app.security.api-clients[0].name")).isEqualTo("ci");
+        assertThat(env.getProperty("app.security.api-clients[0].token")).isEqualTo("0123456789abcdef");
+        assertThat(env.getProperty("app.security.ldap.url")).isEqualTo("ldap://h");
+        assertThat(env.getProperty("app.security.ldap.role-mappings[ADMIN]")).isEqualTo("grp");
+        assertThat(env.getProperty("agent.orchestration.max-rounds")).isEqualTo("5");
+        assertThat(env.getProperty("agent.llm.slow-call-warning-ms")).isEqualTo("2000");
+        assertThat(env.getProperty("management.opentelemetry.tracing.export.otlp.endpoint"))
+                .isEqualTo("http://otel:4318/v1/traces");
+        assertThat(env.getProperty("management.opentelemetry.tracing.export.otlp.headers.authorization"))
+                .isEqualTo("Bearer t");
     }
 }

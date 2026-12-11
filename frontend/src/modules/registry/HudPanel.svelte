@@ -1,5 +1,6 @@
 <script>
   import { createEventDispatcher } from 'svelte';
+  import { formatNumber } from '../../core/format.js';
 
   export let title;
   export let items = [];
@@ -30,9 +31,9 @@
 
 <section class="panel" style="--panel-color: {color}">
   <header class="panel-head">
-    <span class="panel-indicator"></span>
+    <span class="panel-indicator" aria-hidden="true"></span>
     <h2 class="panel-title">{title}</h2>
-    <span class="panel-count">{items.length}</span>
+    <span class="panel-count">{formatNumber(items.length)}</span>
   </header>
 
   {#if items.length === 0}
@@ -41,14 +42,14 @@
     <ul class="panel-list">
       {#each visibleItems as item (item)}
         <li>
-          <button class="row" on:click={() => copy(item)} title="Copy to clipboard">
-            <span class="row-label">{item}</span>
+          <button type="button" class="row" on:click={() => copy(item)} title="Copy to clipboard">
+            <span class="row-label" title={item} translate="no">{item}</span>
             <span class="row-status" class:copied={copiedItem === item}>
               {#if copiedItem === item}
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
                 Copied
               {:else}
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                 Copy
               {/if}
             </span>
@@ -57,7 +58,7 @@
       {/each}
     </ul>
     {#if hiddenCount > 0}
-      <button class="panel-more" on:click={() => (expanded = true)}>Show {hiddenCount} more</button>
+      <button type="button" class="panel-more" on:click={() => (expanded = true)}>Show {formatNumber(hiddenCount)} More</button>
     {/if}
   {/if}
 </section>
@@ -101,7 +102,7 @@
 
   .panel-count {
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 12px;
     color: var(--color-text-muted);
     background: var(--color-surface-sunken);
     border-radius: var(--radius-full);
@@ -140,7 +141,7 @@
     transition: background var(--duration-fast) ease;
   }
   .row:hover { background: var(--color-surface-hover); }
-  .row:focus-visible { outline: 1px solid var(--color-accent); outline-offset: -1px; }
+  .row:focus-visible { outline-offset: -2px; }
 
   .row-label {
     font-family: var(--font-mono);
@@ -156,7 +157,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--color-text-muted);
     flex-shrink: 0;
     opacity: 0;
@@ -175,7 +176,7 @@
   .panel-more {
     flex-shrink: 0;
     padding: 8px 14px;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--color-accent);
     background: none;
@@ -186,5 +187,5 @@
     transition: background var(--duration-fast) ease;
   }
   .panel-more:hover { background: var(--color-surface-hover); }
-  .panel-more:focus-visible { outline: 1px solid var(--color-accent); outline-offset: -1px; }
+  .panel-more:focus-visible { outline-offset: -2px; }
 </style>

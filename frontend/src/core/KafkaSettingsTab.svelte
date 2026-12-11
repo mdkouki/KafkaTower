@@ -1,6 +1,8 @@
 <script>
   import { createEventDispatcher, onMount } from 'svelte';
   import { loadSettings, saveSettings } from './settingsApi.js';
+  import StateBlock from './StateBlock.svelte';
+  import SettingsSaveButton from './SettingsSaveButton.svelte';
 
   export let busy = false;
   const dispatch = createEventDispatcher();
@@ -102,7 +104,7 @@
 </script>
 
 {#if loading}
-  <div class="loading-state"><div class="spinner"></div></div>
+  <StateBlock kind="loading" title="Loading settings…" inline />
 {:else}
   <div class="settings-form">
     <p class="section-hint">The Kafka clusters this console inspects. Saving first connects to every cluster with these settings, then restarts the application context. Certificates are read from files on the server, so give their paths there. Removing a cluster deletes its stored data; renaming one keeps the old name's data.</p>
@@ -116,11 +118,11 @@
         <legend>{c.name || 'New cluster'}</legend>
         <div class="field">
           <label for="k-name-{i}">Cluster name</label>
-          <input id="k-name-{i}" type="text" bind:value={c.name} />
+          <input id="k-name-{i}" name="clusterName" type="text" autocomplete="off" spellcheck="false" bind:value={c.name} />
         </div>
         <div class="field">
           <label for="k-boot-{i}">Bootstrap servers</label>
-          <input id="k-boot-{i}" type="text" placeholder="broker1:9092,broker2:9092" bind:value={c.bootstrapServers} />
+          <input id="k-boot-{i}" name="bootstrapServers" type="text" autocomplete="off" spellcheck="false" placeholder="broker1:9092,broker2:9092…" bind:value={c.bootstrapServers} />
         </div>
         <div class="field">
           <label for="k-sec-{i}">Security</label>
@@ -140,16 +142,16 @@
           </div>
           <div class="field">
             <label for="k-user-{i}">Username</label>
-            <input id="k-user-{i}" type="text" autocomplete="off" bind:value={c.sasl.username} />
+            <input id="k-user-{i}" name="saslUsername" type="text" autocomplete="off" spellcheck="false" bind:value={c.sasl.username} />
           </div>
           <div class="field">
             <label for="k-pass-{i}">Password</label>
             {#if c.sasl.passwordSet}<p class="current-value">A password is set. Type to replace it.</p>{/if}
-            <input id="k-pass-{i}" type="password" autocomplete="new-password"
+            <input id="k-pass-{i}" name="saslPassword" type="password" autocomplete="new-password"
               placeholder={c.sasl.passwordSet ? 'Enter new password to replace…' : 'Password…'} bind:value={c.sasl.password} />
           </div>
           <label class="enable-row">
-            <input type="checkbox" bind:checked={c.sasl.tls} />
+            <input type="checkbox" name="saslTls" bind:checked={c.sasl.tls} />
             <span>Encrypt with TLS (SASL_SSL)</span>
           </label>
         {/if}
@@ -157,7 +159,7 @@
         {#if c.security === 'MTLS'}
           <div class="field">
             <label for="k-ks-{i}">Keystore path (client certificate)</label>
-            <input id="k-ks-{i}" type="text" placeholder="/etc/kafka/certs/client.p12" bind:value={c.ssl.keystoreLocation} />
+            <input id="k-ks-{i}" name="keystoreLocation" type="text" autocomplete="off" spellcheck="false" placeholder="/etc/kafka/certs/client.p12…" bind:value={c.ssl.keystoreLocation} />
           </div>
           <div class="field">
             <label for="k-kst-{i}">Keystore type</label>
@@ -168,19 +170,19 @@
           <div class="field">
             <label for="k-ksp-{i}">Keystore password</label>
             {#if c.ssl.keystorePasswordSet}<p class="current-value">A password is set. Type to replace it.</p>{/if}
-            <input id="k-ksp-{i}" type="password" autocomplete="new-password" bind:value={c.ssl.keystorePassword} />
+            <input id="k-ksp-{i}" name="keystorePassword" type="password" autocomplete="new-password" bind:value={c.ssl.keystorePassword} />
           </div>
           <div class="field">
             <label for="k-kp-{i}">Key password (if different)</label>
             {#if c.ssl.keyPasswordSet}<p class="current-value">A password is set. Type to replace it.</p>{/if}
-            <input id="k-kp-{i}" type="password" autocomplete="new-password" bind:value={c.ssl.keyPassword} />
+            <input id="k-kp-{i}" name="keyPassword" type="password" autocomplete="new-password" bind:value={c.ssl.keyPassword} />
           </div>
         {/if}
 
         {#if c.security === 'MTLS' || (c.security === 'SASL' && c.sasl.tls)}
           <div class="field">
             <label for="k-ts-{i}">Truststore path (optional)</label>
-            <input id="k-ts-{i}" type="text" placeholder="/etc/kafka/certs/truststore.p12" bind:value={c.ssl.truststoreLocation} />
+            <input id="k-ts-{i}" name="truststoreLocation" type="text" autocomplete="off" spellcheck="false" placeholder="/etc/kafka/certs/truststore.p12…" bind:value={c.ssl.truststoreLocation} />
           </div>
           <div class="field">
             <label for="k-tst-{i}">Truststore type</label>
@@ -191,23 +193,19 @@
           <div class="field">
             <label for="k-tsp-{i}">Truststore password</label>
             {#if c.ssl.truststorePasswordSet}<p class="current-value">A password is set. Type to replace it.</p>{/if}
-            <input id="k-tsp-{i}" type="password" autocomplete="new-password" bind:value={c.ssl.truststorePassword} />
+            <input id="k-tsp-{i}" name="truststorePassword" type="password" autocomplete="new-password" bind:value={c.ssl.truststorePassword} />
           </div>
         {/if}
 
-        <button class="text-btn danger" on:click={() => removeCluster(i)}>Remove cluster</button>
+        <button type="button" class="text-btn danger" on:click={() => removeCluster(i)}>Remove Cluster</button>
       </fieldset>
     {/each}
 
-    <button class="btn-secondary" on:click={addCluster}>+ Add cluster</button>
+    <button type="button" class="btn-secondary" on:click={addCluster}>+ Add Cluster</button>
 
-    {#if error}<p class="msg error">{error}</p>{/if}
-    {#if successNote}<p class="msg success">{successNote}</p>{/if}
+    {#if error}<p class="msg error" role="alert">{error}</p>{/if}
+    {#if successNote}<p class="msg success" role="status">{successNote}</p>{/if}
 
-    <div class="actions">
-      <button class="btn-save" on:click={handleSave} disabled={saving || busy}>
-        {saving ? 'Verifying…' : 'Verify & save'}
-      </button>
-    </div>
+    <SettingsSaveButton {saving} disabled={busy} label="Verify & Save Clusters" busyLabel="Verifying…" on:click={handleSave} />
   </div>
 {/if}

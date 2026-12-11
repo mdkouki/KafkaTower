@@ -8,16 +8,15 @@ description: "Use this skill to answer historical time-series questions about a 
 Historical time-series from the metrics store. Not live broker state.
 
 ## Source of truth
-Metric names come only from the `metrics` discovery result or the `kafka-metrics-catalog` skill.
-Never guess or invent a name. Read the catalog's matching reference before using a name not
-confirmed this turn.
+Metric names come only from the `metrics` discovery result or a `kafka-metrics-catalog-<resource>`
+skill. Never guess or invent a name. Read the matching catalog before using a name not confirmed
+this turn.
 
 ## Hard constraints
 - Every query has `cluster="<name>"`. Never without.
 - Only `kafka_` and `kminion_` metrics.
 - No raw per-partition / per-group series for a general question. Aggregate: `topk`, `sum by`, `avg by`.
-- Max 20 series per response. More → tighter filter, or `bulkOperation` on the result key
-  (`sort`, `filter_number`, `group_by`).
+- Max 20 series per response. More → tighter filter.
 - Default `query` (instant). `query_range` only if the user asks for trend/history (last 1h step 10m,
   last 24h step 30m).
 - `by()` only labels the answer needs. No partition/pod/uid/hash unless the question targets one.
@@ -65,11 +64,13 @@ State: `kminion_kafka_consumer_group_info{cluster="<name>", group_id="<group>"}`
 `kminion_kafka_consumer_group_members{cluster="<name>", group_id="<group>"}`.
 
 ## Reference skills
-Read only when the trigger applies; skip otherwise.
+One catalog skill per Kafka resource: names, labels and ready PromQL. Read only the one the question
+needs; skip the rest.
 
-| Skill: reference | Read when |
+| Skill | Read when |
 |---|---|
-| `kafka-metrics-queries`: `replication-health.md` | Triage shows under-replicated or offline partitions > 0, or the question is about ISR, replication or `min.insync.replicas`. |
-| `kafka-metrics-queries`: `broker-saturation.md` | The question is about request handler saturation, broker availability or an overloaded broker. |
-| `kafka-metrics-queries`: `storage-and-traffic.md` | The question is about disk, capacity or log size, or network and request throughput. |
-| `kafka-metrics-catalog`: `kminion.md`, `kafka-core.md`, `kafka-extended.md` | A metric name is not covered above and discovery did not confirm it. |
+| `kafka-metrics-catalog-cluster` | Exporter health, controller state, offline partitions, request error rate. |
+| `kafka-metrics-catalog-broker` | One broker: request handler saturation, disk and log size, network and request traffic. |
+| `kafka-metrics-catalog-topic` | Topic size, partition replication and ISR (triage shows under-replicated or offline partitions > 0), `min.insync.replicas`. |
+| `kafka-metrics-catalog-consumer-group` | A metric name for group state, members, commits or lag is not covered above and discovery did not confirm it. |
+| `kafka-metrics-catalog-principal` | Per-user quota usage. |

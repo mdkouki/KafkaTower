@@ -9,7 +9,7 @@ import com.lynra.kafkatower.agents.specialists.config.OpenSearchClientProvider;
 import com.lynra.kafkatower.agents.specialists.config.OpenSearchClientRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.lynra.kafkatower.collections.CollectionPresenter;
+import com.lynra.kafkatower.offload.ListPresenter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import com.lynra.kafkatower.utils.CachedTool;
 import org.springframework.stereotype.Service;
@@ -37,9 +37,9 @@ public class OpenSearchQueryTools {
     private static final List<String> HIT_METADATA_FIELDS = List.of("_index", "_type", "_score");
 
     private final OpenSearchClientRegistry registry;
-    private final CollectionPresenter presenter;
+    private final ListPresenter presenter;
 
-    public OpenSearchQueryTools(OpenSearchClientRegistry registry, CollectionPresenter presenter) {
+    public OpenSearchQueryTools(OpenSearchClientRegistry registry, ListPresenter presenter) {
         this.registry = registry;
         this.presenter = presenter;
     }
@@ -67,9 +67,7 @@ public class OpenSearchQueryTools {
             For counts, histograms, or bucketed breakdowns use aggregate_documents instead — it's
             cheaper. For a single document whose _id you already know, use get_document instead.
             The response is text, not a raw JSON envelope: a "Total hits" line, then the returned
-            documents as one compact JSON row each. More than 5 documents come back as a count,
-            a snippet of the first 5 and a collection key to pass to bulkOperation to count,
-            filter or group them.
+            documents as one compact JSON row each.
             Parameter clusterName: name of the Kafka cluster.
             Parameter index: index name to search; pass empty string to use the cluster's default index.
             Parameter queryJson: the full OpenSearch request body as JSON.
@@ -105,9 +103,7 @@ public class OpenSearchQueryTools {
             hits, so this is far cheaper than search_documents for counts, date histograms,
             terms breakdowns, or narrowing a time window before a detailed search.
             The response is text, not a raw JSON envelope: a "totalHits" line, then each
-            aggregation. Buckets are listed per aggregation as one compact JSON row each;
-            more than 5 buckets come back as a count, a snippet of the first 5 and a
-            collection key to pass to bulkOperation to count, filter or group them.
+            aggregation. Buckets are listed per aggregation as one compact JSON row each.
             Parameter clusterName: name of the Kafka cluster.
             Parameter index: index name to search; pass empty string to use the cluster's default index.
             Parameter queryJson: the OpenSearch request body as JSON, including an "aggs" clause

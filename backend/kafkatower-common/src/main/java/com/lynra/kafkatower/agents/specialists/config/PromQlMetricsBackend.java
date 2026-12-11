@@ -2,7 +2,7 @@ package com.lynra.kafkatower.agents.specialists.config;
 
 import com.embabel.agent.api.tool.Tool;
 import com.embabel.agent.api.tool.progressive.UnfoldingTool;
-import com.lynra.kafkatower.collections.CollectionPresenter;
+import com.lynra.kafkatower.offload.ListPresenter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -27,7 +27,7 @@ public class PromQlMetricsBackend implements MetricsBackend {
             @Value("${agent.metrics.username:}") String username,
             @Value("${agent.metrics.password:}") String password,
             @Value("${agent.metrics.tenant:}") String tenant,
-            CollectionPresenter presenter) {
+            ListPresenter presenter) {
         this.configured = url != null && !url.isBlank();
         this.client = new PromQlClient(url == null ? "" : url, token, username, password, tenant);
         this.queryTools = new PromQlQueryTools(client, presenter);

@@ -1,6 +1,7 @@
 package com.lynra.kafkatower.model;
 
 import jakarta.persistence.*;
+import com.lynra.kafkatower.crypto.EncryptedStringConverter;
 
 @Entity
 @Table(name = "llm_settings")
@@ -9,6 +10,7 @@ public class LlmSettings {
     @Id
     private Long id = 1L;
 
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(name = "api_key",length = 1000)
     private String apiKey;
 

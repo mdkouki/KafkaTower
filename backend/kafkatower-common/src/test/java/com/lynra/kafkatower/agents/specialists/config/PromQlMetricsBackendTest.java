@@ -1,8 +1,10 @@
 package com.lynra.kafkatower.agents.specialists.config;
 
 import com.embabel.agent.api.tool.progressive.UnfoldingTool;
-import com.lynra.kafkatower.collections.CollectionPresenter;
-import com.lynra.kafkatower.collections.CollectionStore;
+import com.lynra.kafkatower.offload.presentation.OffloadingListPresenter;
+import com.lynra.kafkatower.offload.collections.CollectionStore;
+import com.lynra.kafkatower.offload.collections.OffloadRecorder;
+import com.lynra.kafkatower.offload.collections.InMemoryCollectionStore;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,8 +16,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -26,8 +26,9 @@ class PromQlMetricsBackendTest {
     private final AtomicReference<String> lastAuth = new AtomicReference<>();
     private volatile int status = 200;
     private volatile String body = "{\"status\":\"success\",\"data\":[]}";
-    private final CollectionStore store = new CollectionStore(600, 200_000);
-    private final CollectionPresenter presenter = new CollectionPresenter(store, 5);
+    private final CollectionStore store = new InMemoryCollectionStore(600, 200_000);
+    private final OffloadRecorder recorder = new OffloadRecorder();
+    private final OffloadingListPresenter presenter = new OffloadingListPresenter(store, recorder, 5);
 
     @BeforeEach
     void startServer() throws IOException {
@@ -111,12 +112,9 @@ class PromQlMetricsBackendTest {
         assertThat(tools("").metrics("kafka_.*")).contains("No metric names match 'kafka_.*'").doesNotStartWith("\n");
     }
 
-    private static final Pattern KEY = Pattern.compile("Collection key: ([0-9a-f]+)");
-
-    private List<String> storedList(String output) {
-        Matcher matcher = KEY.matcher(output);
-        assertThat(matcher.find()).as("a collection key in: " + output).isTrue();
-        return store.find(matcher.group(1)).orElseThrow();
+    private List<String> storedList(OffloadRecorder.Captured<String> captured) {
+        assertThat(captured.recording().offloaded()).hasSize(1);
+        return store.find(captured.recording().offloaded().get(0).key()).orElseThrow();
     }
 
     @Test
@@ -125,21 +123,24 @@ class PromQlMetricsBackendTest {
         for (int i = 0; i < 250; i++) names.append(i == 0 ? "" : ",").append("\"m_").append(i).append('"');
         body = "{\"status\":\"success\",\"data\":[" + names + "]}";
 
-        String result = tools("").metrics("m_");
+        OffloadRecorder.Captured<String> captured = recorder.capture(() -> tools("").metrics("m_"));
+        String result = captured.result();
 
-        assertThat(result).startsWith("Metric names matching 'm_' (250):\n  - m_0\n").contains("  - m_4\n")
+        assertThat(result).startsWith("Metric names matching 'm_' (250): Collection key: ")
+                .contains("Snippet:\n  - m_0\n").contains("  - m_4\n")
                 .doesNotContain("m_5\n").contains("245 more not shown");
-        assertThat(storedList(result)).hasSize(250).startsWith("m_0", "m_1").endsWith("m_249");
+        assertThat(storedList(captured)).hasSize(250).startsWith("m_0", "m_1").endsWith("m_249");
     }
 
     @Test
     void labelValuesBeyondTheInlineLimitAreStoredToo() {
         body = "{\"status\":\"success\",\"data\":[\"a\",\"b\",\"c\",\"d\",\"e\",\"f\"]}";
 
-        String result = tools("").labelValues("topic", "");
+        OffloadRecorder.Captured<String> captured = recorder.capture(() -> tools("").labelValues("topic", ""));
+        String result = captured.result();
 
         assertThat(result).startsWith("Values of label 'topic' (6):").contains("1 more not shown");
-        assertThat(storedList(result)).containsExactly("a", "b", "c", "d", "e", "f");
+        assertThat(storedList(captured)).containsExactly("a", "b", "c", "d", "e", "f");
     }
 
     @Test
@@ -157,10 +158,11 @@ class PromQlMetricsBackendTest {
         for (int i = 0; i < 8; i++) series.append(i == 0 ? "" : ",").append("{\"metric\":{\"p\":\"").append(i).append("\"}}");
         body = "{\"status\":\"success\",\"data\":{\"resultType\":\"matrix\",\"result\":[" + series + "]}}";
 
-        String result = tools("").queryRange("up", "1", "2", "30s");
+        OffloadRecorder.Captured<String> captured = recorder.capture(() -> tools("").queryRange("up", "1", "2", "30s"));
+        String result = captured.result();
 
         assertThat(result).startsWith("resultType: matrix\nSeries (8):").contains("3 more not shown");
-        assertThat(storedList(result)).hasSize(8).contains("{\"metric\":{\"p\":\"7\"}}");
+        assertThat(storedList(captured)).hasSize(8).contains("{\"metric\":{\"p\":\"7\"}}");
     }
 
     @Test

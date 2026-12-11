@@ -25,8 +25,7 @@ No narrow window given (orchestrator narrows when it can) → no `search_documen
 Skip when question names narrow window ("around 14:32", "last 10 minutes").
 
 ## Keep queries small
-Result cut past ~8k chars. Over 5 documents/buckets → snippet + collection key. Use `bulkOperation`
-on key. Do not rerun query.
+Oversized result is cut. Do not rerun the same query.
 - `"_source": [...]` only needed fields (timestamp, level, message, service, trace id). Always, if
   more than a couple hits expected.
 - `"size"` 10-20 enough. More only if user wants exhaustive list.

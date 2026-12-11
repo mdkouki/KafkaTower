@@ -6,10 +6,11 @@ import com.embabel.agent.api.annotation.Agent;
 import com.embabel.agent.api.common.Ai;
 import com.lynra.kafkatower.agents.core.audit.LlmCallTimer;
 import com.lynra.kafkatower.agents.core.audit.ToolCallAuditLogger;
+import com.lynra.kafkatower.agents.core.lifecycle.ProcessKilledGuard;
 import com.lynra.kafkatower.agents.core.guardrails.NoSecretLeakageGuardRail;
 import com.lynra.kafkatower.agents.core.specialist.Specialist;
 import com.lynra.kafkatower.config.ConditionalOnAssistantEnabled;
-import com.lynra.kafkatower.collections.LargeResultGuard;
+import com.lynra.kafkatower.offload.ContextOffloader;
 import com.lynra.kafkatower.tools.RegistryQueryTools;
 import com.lynra.kafkatower.utils.AgentSkills;
 import com.lynra.kafkatower.utils.CachedTools;
@@ -37,19 +38,19 @@ public class KafkaRegistryInspector implements Specialist<RegistryQuestion, Regi
 
     private final RegistryQueryTools queryTools;
     private final CachedTools cachedTools;
-    private final LargeResultGuard largeResultGuard;
+    private final ContextOffloader contextOffloader;
     private final AgentSkills agentSkills;
     private final long slowCallThresholdMs;
     private volatile String sharedGuidance;
 
     public KafkaRegistryInspector(RegistryQueryTools queryTools,
                                   CachedTools cachedTools,
-                                  LargeResultGuard largeResultGuard,
+                                  ContextOffloader contextOffloader,
                                   AgentSkills agentSkills,
                                   @Value("${agent.llm.slow-call-warning-ms:15000}") long slowCallThresholdMs) {
         this.queryTools = queryTools;
         this.cachedTools = cachedTools;
-        this.largeResultGuard = largeResultGuard;
+        this.contextOffloader = contextOffloader;
         this.agentSkills = agentSkills;
         this.slowCallThresholdMs = slowCallThresholdMs;
     }
@@ -73,10 +74,11 @@ public class KafkaRegistryInspector implements Specialist<RegistryQuestion, Regi
         log.info("Registry inspection request: \"{}\"", question.text());
         // Non-streaming on purpose, same reasoning as KafkaLogInspector.searchLogs.
         String response = LlmCallTimer.timed(log, "registry answer", slowCallThresholdMs, () ->
-                largeResultGuard.answer(ai.withAutoLlm()
+                contextOffloader.answer(ai.withAutoLlm()
                         .withSystemPrompt(systemPrompt())
                         .withTools(cachedTools.from(queryTools))
                         .withToolCallInspectors(ToolCallAuditLogger.INSTANCE)
+                        .withToolLoopTransformers(ProcessKilledGuard.INSTANCE)
                         .withGuardRails(NoSecretLeakageGuardRail.INSTANCE),
                         question.text()));
         return new RegistryAnswer(response);

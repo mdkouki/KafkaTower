@@ -8,10 +8,11 @@ import com.embabel.agent.api.common.Ai;
 import com.embabel.agent.api.tool.progressive.UnfoldingTool;
 import com.lynra.kafkatower.agents.core.audit.LlmCallTimer;
 import com.lynra.kafkatower.agents.core.audit.ToolCallAuditLogger;
+import com.lynra.kafkatower.agents.core.lifecycle.ProcessKilledGuard;
 import com.lynra.kafkatower.agents.core.specialist.Specialist;
 import com.lynra.kafkatower.agents.specialists.config.MetricsBackend;
 import com.lynra.kafkatower.agents.core.guardrails.NoSecretLeakageGuardRail;
-import com.lynra.kafkatower.collections.LargeResultGuard;
+import com.lynra.kafkatower.offload.ContextOffloader;
 import com.lynra.kafkatower.tools.MetricsSkills;
 import com.lynra.kafkatower.utils.AgentSkills;
 import org.slf4j.Logger;
@@ -30,17 +31,17 @@ public class KafkaMetricsInspector implements Specialist<MetricsQuestion, Metric
     static final String SKILL = "kafka-metrics-inspector";
 
     private final AgentSkills agentSkills;
-    private final LargeResultGuard largeResultGuard;
+    private final ContextOffloader contextOffloader;
     private final MetricsBackend metricsBackend;
     private final long slowCallThresholdMs;
     private volatile String sharedGuidance;
 
     public KafkaMetricsInspector(AgentSkills agentSkills,
-                                  LargeResultGuard largeResultGuard,
+                                  ContextOffloader contextOffloader,
                                   MetricsBackend metricsBackend,
                                   @Value("${agent.llm.slow-call-warning-ms:15000}") long slowCallThresholdMs) {
         this.agentSkills = agentSkills;
-        this.largeResultGuard = largeResultGuard;
+        this.contextOffloader = contextOffloader;
         this.metricsBackend = metricsBackend;
         this.slowCallThresholdMs = slowCallThresholdMs;
     }
@@ -81,11 +82,12 @@ public class KafkaMetricsInspector implements Specialist<MetricsQuestion, Metric
         // (SubAgentTools.run), so streaming bought nothing here — createObject uses the
         // ordinary tool loop where Unfolding actually works.
         String response = LlmCallTimer.timed(log, "metrics answer", slowCallThresholdMs, () ->
-                largeResultGuard.answer(ai.withAutoLlm()
+                contextOffloader.answer(ai.withAutoLlm()
                         .withSystemPrompt(systemPrompt())
-                        .withReference(agentSkills.reference(MetricsSkills.QUERIES, MetricsSkills.CATALOG))
+                        .withReference(agentSkills.reference(MetricsSkills.CATALOGS))
                         .withTool(metricsTools)
                         .withToolCallInspectors(ToolCallAuditLogger.INSTANCE)
+                        .withToolLoopTransformers(ProcessKilledGuard.INSTANCE)
                         .withGuardRails(NoSecretLeakageGuardRail.INSTANCE),
                         question.text()));
         return new MetricsAnswer(response);

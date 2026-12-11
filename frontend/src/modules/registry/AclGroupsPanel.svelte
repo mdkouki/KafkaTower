@@ -1,5 +1,6 @@
 <script>
   import { createEventDispatcher } from 'svelte';
+  import { formatNumber } from '../../core/format.js';
 
   export let title;
   export let grants = []; // [{ pattern, prefixed }]
@@ -54,9 +55,9 @@
 
 <section class="panel" style="--panel-color: {color}">
   <header class="panel-head">
-    <span class="panel-indicator"></span>
+    <span class="panel-indicator" aria-hidden="true"></span>
     <h2 class="panel-title">{title}</h2>
-    <span class="panel-count">{grants.length}</span>
+    <span class="panel-count">{formatNumber(grants.length)}</span>
   </header>
 
   {#if grants.length === 0}
@@ -66,7 +67,7 @@
       {#each grants as g (keyOf(g))}
         <li class="grant-row">
           <div class="grant-head">
-            <span class="grant-pattern">{g.pattern}</span>
+            <span class="grant-pattern" title={g.pattern} translate="no">{g.pattern}</span>
             <span class="grant-badge" class:prefix={g.prefixed}>{g.prefixed ? 'Prefix' : 'Literal'}</span>
           </div>
 
@@ -80,9 +81,9 @@
             <ul class="match-list">
               {#each matchesByGrant[keyOf(g)].data as m (m.groupId)}
                 <li>
-                  <button class="match-row" on:click={() => viewGroup(m.groupId)} title="View live state">
-                    <span class="state-dot" style="--dot-color: {stateColor(m.state)}"></span>
-                    <span class="match-id">{m.groupId}</span>
+                  <button type="button" class="match-row" on:click={() => viewGroup(m.groupId)} title="View live state">
+                    <span class="state-dot" style="--dot-color: {stateColor(m.state)}" aria-hidden="true"></span>
+                    <span class="match-id" title={m.groupId} translate="no">{m.groupId}</span>
                     <span class="match-state">{m.state}</span>
                   </button>
                 </li>
@@ -134,7 +135,7 @@
 
   .panel-count {
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 12px;
     color: var(--color-text-muted);
     background: var(--color-surface-sunken);
     border-radius: var(--radius-full);
@@ -179,7 +180,7 @@
 
   .grant-badge {
     flex-shrink: 0;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 600;
     padding: 2px 8px;
     border-radius: var(--radius-full);
@@ -187,14 +188,15 @@
     color: var(--color-text-muted);
   }
   .grant-badge.prefix {
-    background: rgba(245, 166, 35, 0.14);
+    background: var(--color-warning-soft);
     color: var(--color-warning);
   }
 
   .grant-status {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--color-text-muted);
     padding: 2px 0 2px 2px;
+    overflow-wrap: anywhere;
   }
   .grant-status.error { color: var(--color-danger); }
 
@@ -217,7 +219,7 @@
     transition: background var(--duration-fast) ease;
   }
   .match-row:hover { background: var(--color-surface-hover); }
-  .match-row:focus-visible { outline: 1px solid var(--color-accent); outline-offset: -1px; }
+  .match-row:focus-visible { outline-offset: -2px; }
 
   .state-dot {
     width: 7px;
@@ -239,7 +241,7 @@
   }
 
   .match-state {
-    font-size: 10.5px;
+    font-size: 12px;
     color: var(--color-text-muted);
     flex-shrink: 0;
   }
