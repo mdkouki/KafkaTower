@@ -21,6 +21,9 @@ import org.springframework.security.ldap.authentication.LdapAuthenticationProvid
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 
@@ -121,12 +124,19 @@ public class SecurityConfig {
 
     private void configureSharedAuthorization(HttpSecurity http, String... permitAllPaths) throws Exception {
         http
+                .csrf(csrf -> csrf
+                        .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                )
+                .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers(permitAllPaths).permitAll();
                     auth.requestMatchers("/api/registry/**").hasAnyRole("ADMIN", "USER");
                     auth.requestMatchers("/api/topics/content/**")
                             .hasAnyRole(securityProperties.getTopicContentRoles().toArray(String[]::new));
                     auth.requestMatchers("/api/groups/**").hasAnyRole("ADMIN", "USER");
+                    auth.requestMatchers("/api/ownership/status").authenticated();
+                    auth.requestMatchers("/api/ownership/**").hasAnyRole("ADMIN", "USER");
                     auth.requestMatchers("/api/chat").hasAnyRole("ADMIN", "USER");
                     auth.requestMatchers("/api/analytics/**").hasRole("ADMIN");
                     auth.requestMatchers("/api/admin/**").hasRole("ADMIN");

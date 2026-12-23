@@ -51,6 +51,11 @@
             <artifactId>kafkatower-log</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>com.lynra.kafkatower</groupId>
+            <artifactId>kafkatower-ownership</artifactId>
+            <version>${project.version}</version>
+        </dependency>
     </dependencies>
 
     <build>

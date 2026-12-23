@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -22,6 +23,11 @@ class TopicSizeProbeTest {
         return new TopicCatalog() {
             @Override
             public Optional<Uuid> topicId(String cluster, String topic) {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<Set<String>> topicNames(String cluster) {
                 return Optional.empty();
             }
 

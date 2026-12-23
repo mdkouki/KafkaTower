@@ -255,4 +255,20 @@ class LlmSettingsEnvironmentPostProcessorTest {
         assertThat(env.getProperty("management.opentelemetry.tracing.export.otlp.headers.authorization"))
                 .isEqualTo("Bearer t");
     }
+
+    @Test
+    void theSavedTopicOwnershipSettingBecomesTheSpringProperty() throws Exception {
+        String url = newDatabase();
+        try (Connection c = DriverManager.getConnection(url, "sa", ""); Statement s = c.createStatement()) {
+            s.execute("CREATE TABLE admin_settings (section VARCHAR(32) PRIMARY KEY, payload CLOB)");
+            s.execute("INSERT INTO admin_settings VALUES ('topic-ownership', " + quote("{\"enabled\":true}") + ")");
+        }
+
+        assertThat(run(url).getProperty("topic-ownership.enabled")).isEqualTo("true");
+    }
+
+    @Test
+    void topicOwnershipHasNoPropertyUntilAnAdminSavesIt() throws Exception {
+        assertThat(run(newDatabase()).getProperty("topic-ownership.enabled")).isNull();
+    }
 }

@@ -4,6 +4,7 @@ import org.apache.kafka.clients.admin.AdminClient;
 import org.apache.kafka.clients.admin.DescribeClusterResult;
 import org.apache.kafka.clients.admin.DescribeLogDirsResult;
 import org.apache.kafka.clients.admin.DescribeTopicsResult;
+import org.apache.kafka.clients.admin.ListTopicsResult;
 import org.apache.kafka.clients.admin.LogDirDescription;
 import org.apache.kafka.clients.admin.TopicDescription;
 import org.apache.kafka.common.KafkaFuture;
@@ -84,6 +85,27 @@ class AdminTopicCatalogTest {
         when(admin.describeTopics(List.of("orders"))).thenReturn(result);
 
         assertTrue(catalog.topicId("prod", "orders").isEmpty());
+    }
+
+    @Test
+    void topicNamesListTheTopicsOfTheCluster() {
+        ListTopicsResult result = mock(ListTopicsResult.class);
+        when(result.names()).thenReturn(KafkaFuture.completedFuture(Set.of("orders", "payments")));
+        when(admin.listTopics()).thenReturn(result);
+
+        assertEquals(Optional.of(Set.of("orders", "payments")), catalog.topicNames("prod"));
+    }
+
+    @Test
+    void topicNamesAreUnknownForAnUnknownClusterOrAFailedListing() {
+        KafkaFutureImpl<Set<String>> failed = new KafkaFutureImpl<>();
+        failed.completeExceptionally(new ClusterAuthorizationException("denied"));
+        ListTopicsResult result = mock(ListTopicsResult.class);
+        when(result.names()).thenReturn(failed);
+        when(admin.listTopics()).thenReturn(result);
+
+        assertTrue(catalog.topicNames("prod").isEmpty());
+        assertTrue(catalog.topicNames("elsewhere").isEmpty());
     }
 
     @Test

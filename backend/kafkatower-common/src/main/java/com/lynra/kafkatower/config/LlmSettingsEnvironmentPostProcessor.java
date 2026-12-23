@@ -7,6 +7,7 @@ import com.lynra.kafkatower.model.KafkaSettings;
 import com.lynra.kafkatower.model.MetricsSettings;
 import com.lynra.kafkatower.model.OpenSearchSettings;
 import com.lynra.kafkatower.model.SecuritySettings;
+import com.lynra.kafkatower.model.TopicOwnershipSettings;
 import com.lynra.kafkatower.model.TracingSettings;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.env.EnvironmentPostProcessor;
@@ -74,6 +75,8 @@ public class LlmSettingsEnvironmentPostProcessor implements EnvironmentPostProce
         addSection(environment, SecuritySettings.SECTION, SecuritySettings.class, AdminSectionProperties::security, props);
         addSection(environment, AgentSettings.SECTION, AgentSettings.class, AdminSectionProperties::agent, props);
         addSection(environment, TracingSettings.SECTION, TracingSettings.class, AdminSectionProperties::tracing, props);
+        addSection(environment, TopicOwnershipSettings.SECTION, TopicOwnershipSettings.class,
+                AdminSectionProperties::topicOwnership, props);
         environment.getPropertySources().addFirst(new MapPropertySource("llmSettingsDb", props));
     }
 

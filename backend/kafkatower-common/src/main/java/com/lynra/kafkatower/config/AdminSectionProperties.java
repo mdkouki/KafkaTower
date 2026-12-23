@@ -2,6 +2,7 @@ package com.lynra.kafkatower.config;
 
 import com.lynra.kafkatower.model.AgentSettings;
 import com.lynra.kafkatower.model.SecuritySettings;
+import com.lynra.kafkatower.model.TopicOwnershipSettings;
 import com.lynra.kafkatower.model.TracingSettings;
 import org.springframework.util.StringUtils;
 
@@ -67,6 +68,10 @@ final class AdminSectionProperties {
     static Map<String, Object> agent(AgentSettings a) {
         return Map.of("agent.orchestration.max-rounds", String.valueOf(a.maxRounds()),
                 "agent.llm.slow-call-warning-ms", String.valueOf(a.slowCallWarningMs()));
+    }
+
+    static Map<String, Object> topicOwnership(TopicOwnershipSettings topicOwnershipSettings) {
+        return Map.of(TopicOwnershipSettings.ENABLED_PROPERTY, String.valueOf(topicOwnershipSettings.enabled()));
     }
 
     static Map<String, Object> tracing(TracingSettings t) {

@@ -30,6 +30,7 @@
         <module>kafkatower-kafka</module>
         <module>kafkatower-content</module>
         <module>kafkatower-log</module>
+        <module>kafkatower-ownership</module>
         <module>kafkatower-app</module>
     </modules>
 

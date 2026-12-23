@@ -11,6 +11,8 @@
   import TabPanel from '../../core/TabPanel.svelte';
   import TopicDetailPanel from './TopicDetailPanel.svelte';
   import TopicContent from './TopicContent.svelte';
+  import { ownershipApi, ownershipStatus, loadOwnershipStatus } from '../ownership/ownershipApi.js';
+  import { matchesOwnerFilter, ownerText } from '../ownership/ownershipFormat.js';
 
   const TAB_DETAILS = 'details';
   const TAB_CONTENT = 'content';
@@ -40,7 +42,37 @@
   } = $clusterBrowser);
   $: countLabel = `${items.length} ${items.length === 1 ? 'topic' : 'topics'} tracked`;
 
-  onMount(clusterBrowser.loadClusters);
+  // Owner column and filter: only while the optional topic ownership feature is on.
+  let owners = {};
+  let teamOptions = [];
+  let myTeamIds = [];
+  let ownerFilter = 'all';
+  let ownersForCluster = null;
+
+  $: ownershipOn = $ownershipStatus.enabled;
+  $: if (ownershipOn && selectedClusterName && selectedClusterName !== ownersForCluster) loadOwners(selectedClusterName);
+  $: ownerLabels = ownershipOn ? Object.fromEntries(itemNames.map((n) => [n, ownerText(owners[n])])) : {};
+  $: visibleNames = ownershipOn ? itemNames.filter((n) => matchesOwnerFilter(owners[n], ownerFilter, myTeamIds)) : itemNames;
+  $: selectedOwner = ownershipOn && selectedName ? owners[selectedName] : undefined;
+
+  async function loadOwners(cluster) {
+    ownersForCluster = cluster;
+    try {
+      const [list, options, mine] = await Promise.all([
+        ownershipApi.owners(cluster), ownershipApi.teamOptions(), ownershipApi.myTeams(),
+      ]);
+      owners = Object.fromEntries(list.map((o) => [o.topic, o]));
+      teamOptions = options;
+      myTeamIds = mine.map((t) => t.id);
+    } catch {
+      owners = {};
+    }
+  }
+
+  onMount(() => {
+    loadOwnershipStatus();
+    clusterBrowser.loadClusters();
+  });
   onDestroy(clusterBrowser.destroy);
 </script>
 
@@ -79,14 +111,26 @@
     </StateBlock>
   {:else}
     <SplitView>
+      <div slot="list" class="list-with-owner-filter">
+      {#if ownershipOn}
+        <label class="owner-filter">Owner
+          <select name="ownerFilter" bind:value={ownerFilter}>
+            <option value="all">All topics</option>
+            <option value="mine">My teams</option>
+            <option value="none">No owner</option>
+            {#each teamOptions as team (team.id)}<option value={String(team.id)}>{team.name}</option>{/each}
+          </select>
+        </label>
+      {/if}
       <FilterList
-        slot="list"
-        items={itemNames}
+        items={visibleNames}
+        labels={ownerLabels}
         selected={selectedName}
         noun="topics"
         inputId="topic-filter"
         on:select={(e) => clusterBrowser.selectItem(e.detail)}
       />
+      </div>
 
       {#if selectedName}
         <TabBar tabs={TABS} active={activeTab} label="Topic views" on:change={(e) => clusterBrowser.selectTab(e.detail)} />
@@ -104,10 +148,23 @@
           {:else if detailError}
             <StateBlock inline kind="error" title="Could not load details" message={detailError} onRetry={() => clusterBrowser.selectItem(selectedName)} />
           {:else if detail}
-            <TopicDetailPanel {detail} clusterName={selectedClusterName} />
+            <TopicDetailPanel {detail} clusterName={selectedClusterName} ownerName={ownershipOn ? ownerText(selectedOwner) : null} />
           {/if}
         </TabPanel>
       {/if}
     </SplitView>
   {/if}
 </PageLayout>
+
+<style>
+  .list-with-owner-filter { display: flex; flex-direction: column; min-height: 0; flex-shrink: 0; }
+  .list-with-owner-filter :global(.filter-list) { flex: 1; }
+  .owner-filter {
+    display: flex; align-items: center; gap: 8px; padding: 8px 16px; font-size: 12px;
+    color: var(--color-text-secondary); border-right: 1px solid var(--color-border); background: var(--color-surface);
+  }
+  .owner-filter select {
+    flex: 1; min-width: 0; background: var(--color-surface-sunken); border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm); padding: 4px 8px; font-size: 12px; color: var(--color-text-primary);
+  }
+</style>

@@ -18,6 +18,7 @@ import com.lynra.kafkatower.offload.ContextOffloader;
 import com.lynra.kafkatower.tools.OpenSearchQueryTools;
 import com.lynra.kafkatower.utils.AgentSkills;
 import com.lynra.kafkatower.utils.CachedTools;
+import com.lynra.kafkatower.utils.PromptSecurityValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -73,7 +74,7 @@ public class KafkaLogInspector implements Specialist<LogQuestion, LogAnswer> {
     // the plan ends here without a second LLM call ever running.
     @Action(description = "Resolve which OpenSearch-backed Kafka cluster a log/trace question is about.")
     public ResolvedCluster resolveLogCluster(LogQuestion question, Ai ai) {
-        log.info("Log inspection request: \"{}\"", question.text());
+        log.info("Log inspection request: \"{}\"", PromptSecurityValidator.sanitize(question.text()));
 
         if (registry.isEmpty()) {
             log.warn("Log inspection unavailable: no OpenSearch clusters configured (agent.mcp.os.clusters is empty).");

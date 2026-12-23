@@ -11,6 +11,7 @@
 
   export let detail; // { name, partitionCount, replicationFactor, internal, configs, producers, consumers }
   export let clusterName;
+  export let ownerName = null; // owning team, or "—" when none; null while topic ownership is off
 
   const DEFAULT_TAB = 'properties';
   const GROUPS_TAB = 'groups';
@@ -78,6 +79,7 @@
                 <dt>Partitions</dt><dd>{formatNumber(detail.partitionCount)}</dd>
                 <dt>Replication factor</dt><dd>{formatNumber(detail.replicationFactor)}</dd>
                 <dt>Internal</dt><dd>{detail.internal ? 'Yes' : 'No'}</dd>
+                {#if ownerName !== null}<dt>Owner</dt><dd>{ownerName}</dd>{/if}
               </dl>
               {#if configEntries.length > 0}
                 <h3 class="config-title">Configs (Non-Default)</h3>

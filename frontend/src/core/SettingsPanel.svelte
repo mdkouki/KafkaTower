@@ -11,6 +11,7 @@
   import SecuritySettingsTab from './SecuritySettingsTab.svelte';
   import AgentSettingsTab from './AgentSettingsTab.svelte';
   import TracingSettingsTab from './TracingSettingsTab.svelte';
+  import OwnershipSettingsTab from './OwnershipSettingsTab.svelte';
 
   const dispatch = createEventDispatcher();
   const close = () => dispatch('close');
@@ -23,6 +24,7 @@
     { id: 'security', label: 'Security' },
     { id: 'agent', label: 'Agent' },
     { id: 'tracing', label: 'Tracing' },
+    { id: 'ownership', label: 'Ownership' },
   ];
   let active = 'llm';
   let restarting = false;
@@ -95,8 +97,10 @@
         <SecuritySettingsTab busy={restarting} on:restart={waitForRestart} />
       {:else if active === 'agent'}
         <AgentSettingsTab busy={restarting} on:restart={waitForRestart} />
-      {:else}
+      {:else if active === 'tracing'}
         <TracingSettingsTab busy={restarting} on:restart={waitForRestart} />
+      {:else}
+        <OwnershipSettingsTab busy={restarting} on:restart={waitForRestart} />
       {/if}
     </div>
   </div>

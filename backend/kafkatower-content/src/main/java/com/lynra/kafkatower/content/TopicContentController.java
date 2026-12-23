@@ -1,5 +1,6 @@
 package com.lynra.kafkatower.content;
 
+import com.lynra.kafkatower.utils.PromptSecurityValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -85,7 +86,7 @@ public class TopicContentController {
             try {
                 search.search(req, matcher, event -> send(emitter, event, cancelled), cancelled::get);
             } catch (Exception e) {
-                log.warn("Content search on {}/{} failed: {}", req.clusterName(), req.topic(), e.getMessage());
+                log.warn("Content search on {}/{} failed: {}", sanitized(req.clusterName()), sanitized(req.topic()), sanitized(e.getMessage()));
                 send(emitter, SearchEvent.error(e.getMessage()), cancelled);
             } finally {
                 emitter.complete();
@@ -109,9 +110,13 @@ public class TopicContentController {
         try {
             return PayloadDecoder.create(format, schema);
         } catch (IllegalArgumentException e) {
-            log.warn("Stored schema for {}/{} is unusable, showing raw strings: {}", req.clusterName(), req.topic(), e.getMessage());
+            log.warn("Stored schema for {}/{} is unusable, showing raw strings: {}", sanitized(req.clusterName()), sanitized(req.topic()), sanitized(e.getMessage()));
             return PayloadDecoder.plain();
         }
+    }
+
+    private static String sanitized(String value) {
+        return PromptSecurityValidator.sanitize(value);
     }
 
     private void send(SseEmitter emitter, SearchEvent event, AtomicBoolean cancelled) {

@@ -223,6 +223,7 @@ Admins configure the Kafka clusters and the integrations from **Settings** (bott
 | **Security** | Sign-in mode (jaas, ldap, oidc), topic-content roles, API clients, LDAP and OIDC parameters | Shape checks, plus a real LDAP bind or a call to the OIDC key endpoint for the selected mode |
 | **Agent** | Max review rounds, slow-LLM-call threshold | Range checks |
 | **Tracing** | OTLP endpoint and auth header | Connects to the endpoint |
+| **Ownership** | Enable toggle for topic ownership (off by default) | None; saving restarts the context |
 
 The JAAS users stay in `application.yml` and are always available as the fallback. If a bad security setting still locks you out, delete the `security` row of the `admin_settings` table and restart.
 
@@ -245,3 +246,13 @@ Keep the key out of the database and its backups, and do not change it: secrets 
 KafkaTower is free to use, modify and redistribute, including commercially, under the [Apache License 2.0](LICENSE).
 
 If you reuse the code, credit the original project: keep the [LICENSE](LICENSE) and the [NOTICE](NOTICE) file (or its attribution text) with your copy, and mark any files you changed. A link back to [github.com/mdkouki/KafkaTower](https://github.com/mdkouki/KafkaTower) is appreciated.
+
+### Topic ownership (optional)
+
+Off by default; switch it on under **Settings → Ownership**. It assigns each topic (cluster + topic name) to at most one team. Teams are sets of users: picked directly by an admin from the users who have signed in at least once, and/or linked to LDAP groups or OIDC group values (the OIDC claim is the configured `adminClaim`; jaas mode has no groups). Group memberships are synced at every login and only ever touch the group-sourced part of a membership.
+
+Any team member can file a **take** or **handover** request (one reason, one or many topics of a cluster; a bulk request creates one independent request per topic). The counterparty team (the current owner for a take, the receiving team for a handover) states its position; a rejection needs a comment and blocks admin approval, and an admin makes the final decision. Approving a request supersedes the competing pending requests on the topic. Admins can also assign, reassign, clear or purge owners directly. Requests, decisions, comments and history events are append-only.
+
+Ownership is informational: it grants and restricts nothing. Read access goes through one lookup service, also exposed read-only to API tokens at `GET /api/v1/ownership/owner?cluster=&topic=` and `GET /api/v1/ownership/team-topics?team=[&cluster=]`, and to the assistant as the tools `whoOwnsTopic` and `topicsOfTeam`. Switching the feature off keeps all data.
+
+Optional properties: `topic-ownership.aging-threshold-days` (default 14, pending requests older than this are highlighted) and `topic-ownership.csv-max-rows` (default 10000, cap of the archive CSV export). The reason is limited to 1000 characters.

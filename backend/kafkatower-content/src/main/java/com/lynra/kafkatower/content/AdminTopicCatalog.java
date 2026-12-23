@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /** {@link TopicCatalog} backed by the per-cluster AdminClients the application already holds. */
@@ -41,6 +42,19 @@ public class AdminTopicCatalog implements TopicCatalog {
             return Uuid.ZERO_UUID.equals(id) ? Optional.empty() : Optional.ofNullable(id);
         } catch (Exception e) {
             return unavailable("topic id", cluster, topic, e, Optional.empty());
+        }
+    }
+
+    @Override
+    public Optional<Set<String>> topicNames(String cluster) {
+        AdminClient admin = adminClients.get(cluster);
+        if (admin == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(admin.listTopics().names().get(TIMEOUT_SECONDS, TimeUnit.SECONDS));
+        } catch (Exception e) {
+            return unavailable("topic names", cluster, "*", e, Optional.empty());
         }
     }
 

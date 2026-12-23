@@ -5,6 +5,7 @@
   export let selected = null;
   export let noun = 'items'; // plural, shown in the placeholder and empty state
   export let inputId = 'filter-list-input';
+  export let labels = {}; // optional item -> short text shown beside it (e.g. the owning team)
 
   const dispatch = createEventDispatcher();
 
@@ -38,7 +39,7 @@
           aria-current={item === selected ? 'true' : undefined}
           title={item}
           on:click={() => dispatch('select', item)}
-        >{item}</button>
+        ><span class="name">{item}</span>{#if labels[item]}<span class="label" translate="no">{labels[item]}</span>{/if}</button>
       </li>
     {/each}
   </ul>
@@ -98,7 +99,9 @@
 
   .row {
     width: 100%;
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 8px;
     padding: 9px 16px;
     border: none;
     border-left: 2px solid transparent;
@@ -113,6 +116,17 @@
     overflow: hidden;
     text-overflow: ellipsis;
     transition: background var(--duration-fast) ease, color var(--duration-fast) ease, border-color var(--duration-fast) ease;
+  }
+  .name { overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+  .label {
+    flex-shrink: 0;
+    max-width: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: var(--font-sans, inherit);
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--color-text-muted);
   }
   .row:hover { background: var(--color-surface-hover); color: var(--color-text-primary); }
   .row.active {

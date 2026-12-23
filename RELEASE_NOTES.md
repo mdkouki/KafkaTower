@@ -37,3 +37,7 @@ Open http://localhost:8089 and sign in with the development defaults (`admin` / 
 ### License
 
 Apache License 2.0. If you reuse the code, keep the `LICENSE` and `NOTICE` files with your copy and credit the original project.
+
+### Topic ownership (optional)
+
+- Assign each topic to a team, let teams request to take or hand over topics, and let admins decide, with an append-only history. Informational only: it grants and restricts nothing. Off by default (Settings → Ownership); the database migration (V8) creates the tables either way.

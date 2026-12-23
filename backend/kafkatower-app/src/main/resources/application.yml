@@ -1,5 +1,9 @@
 server:
   port: 8089
+  servlet:
+    session:
+      cookie:
+        same-site: lax
   compression:
     enabled: true
     mime-types: application/json,application/javascript,text/css,text/html

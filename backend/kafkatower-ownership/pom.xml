@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.lynra.kafkatower</groupId>
+        <artifactId>kafkatower-backend</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>kafkatower-ownership</artifactId>
+    <packaging>jar</packaging>
+    <name>KafkaTower - Topic Ownership</name>
+
+    <!-- Optional topic ownership: teams, ownership requests and their append-only history. Every bean
+         exists only while topic-ownership.enabled=true. Depends on kafkatower-content only for the
+         live topic lookup (TopicCatalog) used to check that a topic exists. -->
+    <dependencies>
+        <dependency>
+            <groupId>com.lynra.kafkatower</groupId>
+            <artifactId>kafkatower-common</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.lynra.kafkatower</groupId>
+            <artifactId>kafkatower-content</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
+</project>
