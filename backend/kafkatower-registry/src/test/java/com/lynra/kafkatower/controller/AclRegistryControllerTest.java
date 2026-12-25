@@ -1,5 +1,8 @@
 package com.lynra.kafkatower.controller;
 
+import com.lynra.kafkatower.access.AllowAllTopicAccess;
+import com.lynra.kafkatower.service.AclTopicFilter;
+import com.lynra.kafkatower.service.TopicGraphStore;
 import com.lynra.kafkatower.kafka.GroupService;
 import com.lynra.kafkatower.model.AclClusterStatus;
 import com.lynra.kafkatower.model.AclGroupGrant;
@@ -45,7 +48,8 @@ class AclRegistryControllerTest {
         Map<String, AdminClient> kafkaAdminMap = new HashMap<>();
         kafkaAdminMap.put("prod", mock(AdminClient.class));
         kafkaAdminMap.put("nonprod", mock(AdminClient.class));
-        controller = new AclRegistryController(store, kafkaAdminMap, groupService);
+        controller = new AclRegistryController(store, kafkaAdminMap, groupService,
+                new AclTopicFilter(new AllowAllTopicAccess(), mock(TopicGraphStore.class)));
 
         alice = new UserAclSummary("User:alice",
                 List.of("orders.events"), List.of("orders.audit"),
@@ -64,7 +68,7 @@ class AclRegistryControllerTest {
     void listUsersReturnsSortedLiteRows() {
         when(store.get("prod")).thenReturn(Optional.of(graph));
 
-        ResponseEntity<List<AclUserSummaryLite>> response = controller.listUsers("prod");
+        ResponseEntity<List<AclUserSummaryLite>> response = controller.listUsers("prod", null);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals(1, response.getBody().size());
@@ -76,7 +80,7 @@ class AclRegistryControllerTest {
     void listUsersReturns404ForUnknownCluster() {
         when(store.get("missing")).thenReturn(Optional.empty());
 
-        ResponseEntity<List<AclUserSummaryLite>> response = controller.listUsers("missing");
+        ResponseEntity<List<AclUserSummaryLite>> response = controller.listUsers("missing", null);
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
     }
@@ -85,7 +89,7 @@ class AclRegistryControllerTest {
     void getUserReturnsFullDetail() {
         when(store.get("prod")).thenReturn(Optional.of(graph));
 
-        ResponseEntity<UserAclSummary> response = controller.getUser("prod", "User:alice");
+        ResponseEntity<UserAclSummary> response = controller.getUser("prod", "User:alice", null);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals(alice, response.getBody());
@@ -95,7 +99,7 @@ class AclRegistryControllerTest {
     void getUserReturns404WhenPrincipalUnknown() {
         when(store.get("prod")).thenReturn(Optional.of(graph));
 
-        ResponseEntity<UserAclSummary> response = controller.getUser("prod", "User:ghost");
+        ResponseEntity<UserAclSummary> response = controller.getUser("prod", "User:ghost", null);
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
     }
@@ -141,14 +145,14 @@ class AclRegistryControllerTest {
     void dependenciesReturns404ForUnknownPrincipal() {
         when(store.get("prod")).thenReturn(Optional.of(graph));
 
-        assertEquals(HttpStatus.NOT_FOUND, controller.dependencies("prod", "User:nobody").getStatusCode());
+        assertEquals(HttpStatus.NOT_FOUND, controller.dependencies("prod", "User:nobody", null).getStatusCode());
     }
 
     @Test
     void dependenciesReturnsNeighbours() {
         when(store.get("prod")).thenReturn(Optional.of(graph));
 
-        ResponseEntity<com.lynra.kafkatower.model.PrincipalDependencies> response = controller.dependencies("prod", "User:alice");
+        ResponseEntity<com.lynra.kafkatower.model.PrincipalDependencies> response = controller.dependencies("prod", "User:alice", null);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals("User:alice", response.getBody().principal());

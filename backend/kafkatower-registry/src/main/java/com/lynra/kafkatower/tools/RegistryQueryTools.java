@@ -2,6 +2,8 @@ package com.lynra.kafkatower.tools;
 
 import com.embabel.agent.api.annotation.EmbabelComponent;
 import com.embabel.agent.api.annotation.LlmTool;
+import com.lynra.kafkatower.access.AssistantCaller;
+import com.lynra.kafkatower.access.TopicAccess;
 import com.lynra.kafkatower.offload.ListPresenter;
 import com.lynra.kafkatower.config.ConditionalOnAssistantEnabled;
 import com.lynra.kafkatower.model.AclGroupGrant;
@@ -11,6 +13,7 @@ import com.lynra.kafkatower.model.PrincipalDependencies;
 import com.lynra.kafkatower.model.TopicDetail;
 import com.lynra.kafkatower.model.UserAclSummary;
 import com.lynra.kafkatower.service.AclGraphStore;
+import com.lynra.kafkatower.service.AclTopicFilter;
 import com.lynra.kafkatower.service.PrincipalDependencyBuilder;
 import com.lynra.kafkatower.service.TopicGraphStore;
 import com.lynra.kafkatower.service.TopicGroupLagService;
@@ -23,7 +26,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -45,13 +50,21 @@ public class RegistryQueryTools {
     private final AclGraphStore aclStore;
     private final TopicGroupLagService groupLags;
     private final ListPresenter presenter;
+    private final TopicAccess topicAccess;
+    private final AclTopicFilter aclTopicFilter;
 
     public RegistryQueryTools(TopicGraphStore topicStore, AclGraphStore aclStore, TopicGroupLagService groupLags,
-                              ListPresenter presenter) {
+                              ListPresenter presenter, TopicAccess topicAccess, AclTopicFilter aclTopicFilter) {
         this.topicStore = topicStore;
         this.aclStore = aclStore;
         this.groupLags = groupLags;
         this.presenter = presenter;
+        this.topicAccess = topicAccess;
+        this.aclTopicFilter = aclTopicFilter;
+    }
+
+    private boolean mayAccess(String clusterName, String topic) {
+        return topicAccess.canAccess(AssistantCaller.current(), clusterName, topic);
     }
 
     @LlmTool(description = """
@@ -74,7 +87,9 @@ public class RegistryQueryTools {
             return "Invalid regex '" + regex + "': " + e.getDescription();
         }
         return withTopicGraph(clusterName, graph -> {
+            Set<String> accessible = Set.copyOf(topicAccess.filter(AssistantCaller.current(), clusterName, graph.topicsByName().keySet()));
             List<TopicDetail> matches = graph.topicsByName().values().stream()
+                    .filter(t -> accessible.contains(t.name()))
                     .filter(t -> pattern.matcher(t.name()).find())
                     .sorted(Comparator.comparing(TopicDetail::name))
                     .toList();
@@ -94,7 +109,7 @@ public class RegistryQueryTools {
             """)
     public String whoUsesTopic(String clusterName, String topic) {
         return withTopicGraph(clusterName, graph -> {
-            TopicDetail t = graph.topicsByName().get(topic);
+            TopicDetail t = mayAccess(clusterName, topic) ? graph.topicsByName().get(topic) : null;
             if (t == null) return "Topic '" + topic + "' is not in the registry for cluster '" + clusterName
                     + "'. Use findTopics with a regex to find the exact name.";
             return "Topic '" + t.name() + "' on '" + clusterName + "': " + t.partitionCount() + " partitions, RF "
@@ -112,11 +127,12 @@ public class RegistryQueryTools {
             """)
     @CachedTool(ttlSeconds = 30)
     public String topicConsumerGroups(String clusterName, String topic) {
+        if (!mayAccess(clusterName, topic)) return noConsumerGroups(clusterName, topic);
         try {
             List<String> rows = groupLags.groupsForTopic(clusterName, topic).stream()
                     .map(g -> g.groupId() + "  state=" + g.state() + "  lag=" + g.lag())
                     .toList();
-            if (rows.isEmpty()) return "No consumer group has offsets on '" + topic + "' in cluster '" + clusterName + "'.";
+            if (rows.isEmpty()) return noConsumerGroups(clusterName, topic);
             return presenter.block("Consumer groups on '" + topic + "'", rows);
         } catch (Exception e) {
             log.error("topicConsumerGroups failed for {} / {}", clusterName, topic, e);
@@ -151,6 +167,7 @@ public class RegistryQueryTools {
         return withAclGraph(clusterName, graph -> {
             UserAclSummary u = graph.usersByPrincipal().get(principal);
             if (u == null) return unknownPrincipal(clusterName, principal);
+            u = aclTopicFilter.apply(visibleTopicNames(clusterName), u);
             List<String> groupGrants = u.consumerGroups().stream().map(RegistryQueryTools::groupGrant).toList();
             return "Principal '" + u.principal() + "' on '" + clusterName + "':\n"
                     + presenter.inline("produces to", sorted(u.produceTopics())) + "\n"
@@ -170,6 +187,7 @@ public class RegistryQueryTools {
         return withAclGraph(clusterName, graph -> {
             PrincipalDependencies deps = PrincipalDependencyBuilder.build(graph, principal);
             if (deps == null) return unknownPrincipal(clusterName, principal);
+            deps = aclTopicFilter.apply(visibleTopicNames(clusterName), deps);
             return "Dependencies of '" + principal + "' on '" + clusterName + "':\n"
                     + related("upstream (produce to topics it consumes)", deps.upstream())
                     + related("downstream (consume topics it produces)", deps.downstream());
@@ -195,6 +213,14 @@ public class RegistryQueryTools {
         if (graph.isEmpty()) return noGraph(clusterName, aclStore.clusterNames());
         if (!graph.get().isHealthy()) return "The ACL registry for '" + clusterName + "' failed its last refresh: " + graph.get().error();
         return body.apply(graph.get());
+    }
+
+    private Predicate<String> visibleTopicNames(String clusterName) {
+        return aclTopicFilter.visibleNames(AssistantCaller.current(), clusterName);
+    }
+
+    private static String noConsumerGroups(String clusterName, String topic) {
+        return "No consumer group has offsets on '" + topic + "' in cluster '" + clusterName + "'.";
     }
 
     private static String noGraph(String clusterName, List<String> known) {

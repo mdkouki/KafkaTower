@@ -149,7 +149,7 @@
     padding: 4px;
     display: flex;
     border-radius: var(--radius-sm);
-    transition: background var(--duration-fast) ease, color var(--duration-fast) ease, transform var(--duration-fast) var(--ease-spring);
+    transition: background var(--duration-fast) ease, color var(--duration-fast) ease, transform var(--duration-fast) var(--ease-standard);
   }
   .close-btn:hover { background: var(--color-surface-hover); color: var(--color-text-primary); transform: scale(1.08); }
   .close-btn:active { transform: scale(0.92); }
@@ -219,7 +219,6 @@
   .panel-body :global(.field textarea:focus-visible),
   .panel-body :global(.field select:focus-visible) {
     border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px var(--color-accent-light);
   }
 
   .panel-body :global(.msg) {
@@ -241,7 +240,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: var(--gradient-accent);
+    background: var(--color-accent);
     color: var(--color-on-accent);
     border: none;
     border-radius: var(--radius-md);
@@ -249,9 +248,9 @@
     font-size: 13px;
     font-weight: 500;
     cursor: pointer;
-    transition: transform var(--duration-fast) var(--ease-spring), box-shadow var(--duration-base) ease, opacity var(--duration-base) ease;
+    transition: transform var(--duration-fast) var(--ease-standard), box-shadow var(--duration-base) ease, opacity var(--duration-base) ease;
   }
-  .panel-body :global(.btn-save:hover:not(:disabled)) { box-shadow: var(--shadow-glow); transform: translateY(-1px); }
+  .panel-body :global(.btn-save:hover:not(:disabled)) { transform: translateY(-1px); }
   .panel-body :global(.btn-save:active:not(:disabled)) { transform: translateY(0) scale(0.97); }
   .panel-body :global(.btn-save:disabled) { opacity: 0.5; cursor: not-allowed; }
 

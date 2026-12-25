@@ -1,6 +1,8 @@
 package com.lynra.kafkatower;
 
+import com.lynra.kafkatower.access.TopicAccess;
 import com.lynra.kafkatower.ownership.OwnershipLookup;
+import com.lynra.kafkatower.ownership.access.OwnershipTopicAccess;
 import com.lynra.kafkatower.ownership.domain.OwnershipRequestRepository;
 import com.lynra.kafkatower.ownership.domain.TeamRepository;
 import com.lynra.kafkatower.ownership.web.OwnershipAdminController;
@@ -69,6 +71,18 @@ class TopicOwnershipEnabledBootTest {
         assertThat(context.getBeanNamesForType(OwnershipAdminController.class)).hasSize(1);
         assertThat(context.getBeanNamesForType(OwnershipLookupController.class)).hasSize(1);
         assertThat(context.containsBean("ownershipQueryTools")).as("assistant is off").isFalse();
+    }
+
+    @Test
+    void theOwnershipPolicyIsTheTopicAccessInEffect() {
+        assertThat(context.getBeansOfType(TopicAccess.class).values()).singleElement().isInstanceOf(OwnershipTopicAccess.class);
+    }
+
+    @Test
+    void theTopicNamesEndpointIsForSignedInUsersAndUnknownClustersAreNotFound() throws Exception {
+        mvc.perform(get("/api/ownership/topic-names?cluster=nowhere").session(user)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/ownership/topic-names?cluster=nowhere").session(admin)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/ownership/topic-names?cluster=nowhere")).andExpect(status().isUnauthorized());
     }
 
     @Test

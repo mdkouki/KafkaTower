@@ -1,5 +1,6 @@
 package com.lynra.kafkatower.controller;
 
+import com.lynra.kafkatower.access.AllowAllTopicAccess;
 import com.lynra.kafkatower.kafka.GroupInfo;
 import com.lynra.kafkatower.kafka.GroupService;
 import com.lynra.kafkatower.model.ClusterTopicGraph;
@@ -41,7 +42,7 @@ class TopicControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new TopicController(store, new TopicGroupLagService(groupService));
+        controller = new TopicController(store, new TopicGroupLagService(groupService), new AllowAllTopicAccess());
 
         ordersEvents = new TopicDetail("orders.events", 3, 2, false,
                 Map.of("retention.ms", "86400000"), List.of("User:bob"), List.of("User:alice"));
@@ -52,7 +53,7 @@ class TopicControllerTest {
     void listTopicsReturnsSortedLiteRows() {
         when(store.get("prod")).thenReturn(Optional.of(graph));
 
-        ResponseEntity<List<TopicSummaryLite>> response = controller.listTopics("prod");
+        ResponseEntity<List<TopicSummaryLite>> response = controller.listTopics("prod", null);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals(1, response.getBody().size());
@@ -64,7 +65,7 @@ class TopicControllerTest {
     void listTopicsReturns404ForUnknownCluster() {
         when(store.get("missing")).thenReturn(Optional.empty());
 
-        ResponseEntity<List<TopicSummaryLite>> response = controller.listTopics("missing");
+        ResponseEntity<List<TopicSummaryLite>> response = controller.listTopics("missing", null);
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
     }
@@ -73,7 +74,7 @@ class TopicControllerTest {
     void getTopicReturnsFullDetail() {
         when(store.get("prod")).thenReturn(Optional.of(graph));
 
-        ResponseEntity<TopicDetail> response = controller.getTopic("prod", "orders.events");
+        ResponseEntity<TopicDetail> response = controller.getTopic("prod", "orders.events", null);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals(ordersEvents, response.getBody());
@@ -83,7 +84,7 @@ class TopicControllerTest {
     void getTopicReturns404WhenTopicUnknown() {
         when(store.get("prod")).thenReturn(Optional.of(graph));
 
-        ResponseEntity<TopicDetail> response = controller.getTopic("prod", "ghost.topic");
+        ResponseEntity<TopicDetail> response = controller.getTopic("prod", "ghost.topic", null);
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
     }
@@ -92,7 +93,7 @@ class TopicControllerTest {
     void statusReturnsGraphFreshness() {
         when(store.get("prod")).thenReturn(Optional.of(graph));
 
-        ResponseEntity<TopicClusterStatus> response = controller.status("prod");
+        ResponseEntity<TopicClusterStatus> response = controller.status("prod", null);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals(1, response.getBody().topicCount());
@@ -115,7 +116,7 @@ class TopicControllerTest {
         when(groupService.getGroupState("orders-consumer", "prod")).thenReturn(ordersGroup);
         when(groupService.getGroupState("billing-consumer", "prod")).thenReturn(billingGroup);
 
-        List<TopicGroupLag> result = controller.groupsForTopic("prod", "orders.events");
+        List<TopicGroupLag> result = controller.groupsForTopic("prod", "orders.events", null).getBody();
 
         assertEquals(1, result.size());
         assertEquals("orders-consumer", result.get(0).groupId());

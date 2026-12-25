@@ -1,5 +1,6 @@
 package com.lynra.kafkatower.tools;
 
+import com.lynra.kafkatower.access.AllowAllTopicAccess;
 import com.lynra.kafkatower.offload.presentation.OffloadingListPresenter;
 import com.lynra.kafkatower.offload.collections.CollectionStore;
 import com.lynra.kafkatower.offload.collections.OffloadRecorder;
@@ -44,7 +45,7 @@ class KafkaAdminClientToolsTest {
         Map<String, AdminClient> kafkaAdminMap = new HashMap<>();
         kafkaAdminMap.put("test-cluster", adminClient);
         store = new InMemoryCollectionStore(600, 200_000);
-        tools = new KafkaAdminClientTools(kafkaAdminMap, new GroupService(kafkaAdminMap), new OffloadingListPresenter(store, recorder, 5));
+        tools = new KafkaAdminClientTools(kafkaAdminMap, new GroupService(kafkaAdminMap), new OffloadingListPresenter(store, recorder, 5), new AllowAllTopicAccess());
     }
 
     private void stubDescribeTopic(String topicName, TopicDescription description) {

@@ -1,5 +1,6 @@
 package com.lynra.kafkatower.chatbot;
 
+import com.lynra.kafkatower.access.AssistantCaller;
 import com.lynra.kafkatower.config.ConditionalOnAssistantEnabled;
 import com.embabel.agent.core.Agent;
 import com.embabel.agent.core.AgentPlatform;
@@ -73,7 +74,8 @@ public class ChatService {
     }
 
     public Flux<String> askAgent(String sessionId, String message) {
-        String userId = Optional.ofNullable(SecurityContextHolder.getContext().getAuthentication())
+        Authentication caller = SecurityContextHolder.getContext().getAuthentication();
+        String userId = Optional.ofNullable(caller)
                 .map(Authentication::getName)
                 .orElse("anonymous");
         String contextId = userId + ":" + sessionId;
@@ -86,7 +88,7 @@ public class ChatService {
 
         return Flux.<String>create(sink -> {
             try (ChatConcurrencyLimiter.Permit ignored = concurrencyLimiter.acquire()) {
-                runProcess(sink, contextId, message, messageWithHistory);
+                runProcess(sink, caller, contextId, message, messageWithHistory);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (ChatConcurrencyLimiter.AssistantBusyException e) {
@@ -95,11 +97,13 @@ public class ChatService {
         }).subscribeOn(Schedulers.boundedElastic());
     }
 
-    private void runProcess(FluxSink<String> sink, String contextId, String message, String messageWithHistory) {
+    private void runProcess(FluxSink<String> sink, Authentication caller, String contextId, String message, String messageWithHistory) {
         // Embabel dispatches lifecycle events only to AgenticEventListener beans, so nothing is
         // attached to ProcessOptions; the status listener scopes itself to this request via a
         // ThreadLocal, bracketed by register/clear around the synchronous run() below.
         AgentStatusEventListener.register(sink::next);
+        // The security context is empty on this pool thread; the tools learn who asks from here.
+        AssistantCaller.register(caller);
 
         // KafkaInspector suppresses TokenStreamSink forwarding for the whole request, so in practice
         // nothing streams here and the fallback below sends the final answer as one chunk.
@@ -110,7 +114,7 @@ public class ChatService {
         });
         try {
             AgentProcess process = agentPlatform.createAgentProcessFrom(
-                    agent(), ProcessOptions.DEFAULT, new UserMessage(messageWithHistory));
+                    agent(), ProcessOptions.DEFAULT.withToolCallContext(AssistantCaller.contextOf(caller)), new UserMessage(messageWithHistory));
             // The client went away: no further action of this request is worth an LLM call.
             sink.onCancel(process::kill);
             process.run();
@@ -128,6 +132,7 @@ public class ChatService {
         } finally {
             TokenStreamSink.clear();
             AgentStatusEventListener.clear();
+            AssistantCaller.clear();
         }
         sink.complete();
     }

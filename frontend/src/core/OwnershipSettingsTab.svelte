@@ -72,7 +72,7 @@
   .own-toggle.on { border-color: var(--color-accent); background: var(--color-accent-light); }
   .own-toggle-text { display: flex; flex-direction: column; gap: 2px; flex: 1; }
   .own-toggle-state { font-size: 12px; color: var(--color-text-muted); }
-  .own-pill { padding: 2px 10px; font-size: 11px; font-weight: 600; border-radius: var(--radius-full); background: var(--color-surface-hover); color: var(--color-text-secondary); }
+  .own-pill { padding: 2px 10px; font-size: 12px; font-weight: 600; border-radius: var(--radius-full); background: var(--color-surface-hover); color: var(--color-text-secondary); }
   .own-pill.on { background: var(--color-success-soft); color: var(--color-success); }
   .own-settings :global(.msg) { padding: 9px 12px; border-radius: var(--radius-sm); }
 </style>

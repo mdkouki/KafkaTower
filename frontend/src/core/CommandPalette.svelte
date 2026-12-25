@@ -119,7 +119,7 @@
     backdrop-filter: blur(var(--glass-blur));
     border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg), var(--shadow-glow);
+    box-shadow: var(--shadow-lg);
     overflow: hidden;
   }
 
@@ -170,7 +170,7 @@
 
   .result-group {
     flex-shrink: 0;
-    font-size: 11px;
+    font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--color-text-muted);
@@ -186,7 +186,7 @@
   .palette-hint {
     padding: 8px 14px;
     border-top: 1px solid var(--color-border);
-    font-size: 11px;
+    font-size: 12px;
     color: var(--color-text-muted);
   }
 

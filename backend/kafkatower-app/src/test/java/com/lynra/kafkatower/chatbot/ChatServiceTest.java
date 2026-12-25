@@ -4,11 +4,17 @@ import com.embabel.agent.core.Agent;
 import com.embabel.agent.core.AgentPlatform;
 import com.embabel.agent.core.AgentProcess;
 import com.lynra.kafkatower.agents.core.root.AgentAnswer;
+import com.lynra.kafkatower.access.AssistantCaller;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import reactor.core.publisher.Flux;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -136,5 +142,23 @@ class ChatServiceTest {
         release.countDown();
         first.dispose();
         second.dispose();
+    }
+
+    @Test
+    void theSignedInUserIsKnownToTheToolsOnThePoolThreadAndForgottenAfterwards() {
+        Authentication alice = new TestingAuthenticationToken("alice", "n");
+        SecurityContextHolder.getContext().setAuthentication(alice);
+        AtomicReference<Authentication> seenByTools = new AtomicReference<>();
+        when(agentProcess.run()).thenAnswer(invocation -> {
+            seenByTools.set(AssistantCaller.current());
+            return agentProcess;
+        });
+
+        Flux<String> answer = chatService.askAgent("session-1", "who uses orders?");
+        SecurityContextHolder.clearContext();
+        answer.collectList().block(Duration.ofSeconds(5));
+
+        assertSame(alice, seenByTools.get());
+        assertNull(AssistantCaller.current());
     }
 }

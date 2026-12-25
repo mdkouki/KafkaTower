@@ -1,5 +1,7 @@
 package com.lynra.kafkatower.controller;
 
+import com.lynra.kafkatower.access.AllowAllTopicAccess;
+import com.lynra.kafkatower.access.TopicAccess;
 import com.lynra.kafkatower.kafka.GroupInfo;
 import com.lynra.kafkatower.kafka.GroupService;
 import org.junit.jupiter.api.BeforeEach;
@@ -7,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +24,9 @@ class GroupControllerTest {
 
     @Mock
     private GroupService groupService;
+
+    @Spy
+    private TopicAccess topicAccess = new AllowAllTopicAccess();
 
     @InjectMocks
     private GroupController groupController;
@@ -130,7 +136,7 @@ class GroupControllerTest {
         when(groupService.getGroupState("test-group", "test-cluster"))
                 .thenReturn(fixture.toGroupInfo());
 
-        ResponseEntity<GroupInfo> response = groupController.getGroupState("test-group", "test-cluster");
+        ResponseEntity<GroupInfo> response = groupController.getGroupState("test-group", "test-cluster", null);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
@@ -144,7 +150,7 @@ class GroupControllerTest {
         when(groupService.getGroupState("nonexistent", "test-cluster"))
                 .thenReturn(null);
 
-        ResponseEntity<GroupInfo> response = groupController.getGroupState("nonexistent", "test-cluster");
+        ResponseEntity<GroupInfo> response = groupController.getGroupState("nonexistent", "test-cluster", null);
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
     }
@@ -154,7 +160,7 @@ class GroupControllerTest {
         when(groupService.getGroupState("test-group", "nonexistent-cluster"))
                 .thenReturn(null);
 
-        ResponseEntity<GroupInfo> response = groupController.getGroupState("test-group", "nonexistent-cluster");
+        ResponseEntity<GroupInfo> response = groupController.getGroupState("test-group", "nonexistent-cluster", null);
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
     }
@@ -165,7 +171,7 @@ class GroupControllerTest {
         when(groupService.getGroupState("test-group", "test-cluster"))
                 .thenReturn(fixture.toGroupInfo());
 
-        ResponseEntity<GroupInfo> response = groupController.getGroupState("test-group", "test-cluster");
+        ResponseEntity<GroupInfo> response = groupController.getGroupState("test-group", "test-cluster", null);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals(3, response.getBody().members().size());
@@ -177,7 +183,7 @@ class GroupControllerTest {
         when(groupService.getGroupState("test-group", "test-cluster"))
                 .thenReturn(fixture.toGroupInfo());
 
-        ResponseEntity<GroupInfo> response = groupController.getGroupState("test-group", "test-cluster");
+        ResponseEntity<GroupInfo> response = groupController.getGroupState("test-group", "test-cluster", null);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals(300L, response.getBody().totalLag());
@@ -189,7 +195,7 @@ class GroupControllerTest {
         when(groupService.getGroupState("empty-group", "test-cluster"))
                 .thenReturn(fixture.toGroupInfo());
 
-        ResponseEntity<GroupInfo> response = groupController.getGroupState("empty-group", "test-cluster");
+        ResponseEntity<GroupInfo> response = groupController.getGroupState("empty-group", "test-cluster", null);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertTrue(response.getBody().members().isEmpty());
@@ -205,8 +211,8 @@ class GroupControllerTest {
         when(groupService.getGroupState("rebalancing-group", "test-cluster"))
                 .thenReturn(rebalancingFixture.toGroupInfo());
 
-        ResponseEntity<GroupInfo> response1 = groupController.getGroupState("stable-group", "test-cluster");
-        ResponseEntity<GroupInfo> response2 = groupController.getGroupState("rebalancing-group", "test-cluster");
+        ResponseEntity<GroupInfo> response1 = groupController.getGroupState("stable-group", "test-cluster", null);
+        ResponseEntity<GroupInfo> response2 = groupController.getGroupState("rebalancing-group", "test-cluster", null);
 
         assertEquals("STABLE", response1.getBody().state());
         assertEquals("REBALANCING", response2.getBody().state());
@@ -217,7 +223,7 @@ class GroupControllerTest {
         when(groupService.getGroupState(null, "test-cluster"))
                 .thenReturn(null);
 
-        ResponseEntity<GroupInfo> response = groupController.getGroupState(null, "test-cluster");
+        ResponseEntity<GroupInfo> response = groupController.getGroupState(null, "test-cluster", null);
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
     }
@@ -227,7 +233,7 @@ class GroupControllerTest {
         when(groupService.getGroupState("test-group", null))
                 .thenReturn(null);
 
-        ResponseEntity<GroupInfo> response = groupController.getGroupState("test-group", null);
+        ResponseEntity<GroupInfo> response = groupController.getGroupState("test-group", null, null);
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
     }
@@ -239,7 +245,7 @@ class GroupControllerTest {
         when(groupService.getGroupState("test-group-@#$%", "test-cluster"))
                 .thenReturn(fixture.toGroupInfo());
 
-        ResponseEntity<GroupInfo> response = groupController.getGroupState("test-group-@#$%", "test-cluster");
+        ResponseEntity<GroupInfo> response = groupController.getGroupState("test-group-@#$%", "test-cluster", null);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
     }
@@ -250,7 +256,7 @@ class GroupControllerTest {
         when(groupService.getGroupState("test-group", "test-cluster"))
                 .thenReturn(fixture.toGroupInfo());
 
-        ResponseEntity<GroupInfo> response = groupController.getGroupState("test-group", "test-cluster");
+        ResponseEntity<GroupInfo> response = groupController.getGroupState("test-group", "test-cluster", null);
 
         assertEquals(0L, response.getBody().totalLag());
     }
@@ -261,7 +267,7 @@ class GroupControllerTest {
         when(groupService.getGroupState("test-group", "test-cluster"))
                 .thenReturn(fixture.toGroupInfo());
 
-        ResponseEntity<GroupInfo> response = groupController.getGroupState("test-group", "test-cluster");
+        ResponseEntity<GroupInfo> response = groupController.getGroupState("test-group", "test-cluster", null);
 
         assertEquals(1000000L, response.getBody().totalLag());
     }
@@ -272,11 +278,41 @@ class GroupControllerTest {
         when(groupService.getGroupState("test-group", "test-cluster"))
                 .thenReturn(fixture.toGroupInfo());
 
-        ResponseEntity<GroupInfo> response1 = groupController.getGroupState("test-group", "test-cluster");
-        ResponseEntity<GroupInfo> response2 = groupController.getGroupState("test-group", "test-cluster");
+        ResponseEntity<GroupInfo> response1 = groupController.getGroupState("test-group", "test-cluster", null);
+        ResponseEntity<GroupInfo> response2 = groupController.getGroupState("test-group", "test-cluster", null);
 
         assertEquals(HttpStatus.OK, response1.getStatusCode());
         assertEquals(HttpStatus.OK, response2.getStatusCode());
         verify(groupService, times(2)).getGroupState("test-group", "test-cluster");
+    }
+
+    @Test
+    void aRestrictedUserGetsTheGroupWithoutTheTopicsTheyMayNotAccess() {
+        TopicAccess ownsOnlyOrders = mock(TopicAccess.class);
+        when(ownsOnlyOrders.isUnrestricted(null)).thenReturn(false);
+        when(ownsOnlyOrders.filter(eq(null), eq("test-cluster"), anyCollection())).thenReturn(List.of("orders"));
+        GroupController restricted = new GroupController(groupService, ownsOnlyOrders);
+        when(groupService.getGroupState("g", "test-cluster")).thenReturn(new GroupInfo("g", "STABLE", null, null,
+                List.of(new GroupInfo.MemberInfo("m", "c", "h", List.of("orders-0", "secret-0"))),
+                List.of(new GroupInfo.PartitionLag("orders", 0, 1, 2, 1), new GroupInfo.PartitionLag("secret", 0, 1, 9, 8)),
+                List.of("secret-1"), 9));
+
+        ResponseEntity<GroupInfo> response = restricted.getGroupState("g", "test-cluster", null);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(1, response.getBody().partitionLags().size());
+        assertEquals(List.of("orders-0"), response.getBody().members().get(0).assignedPartitions());
+        assertTrue(response.getBody().neverCommittedPartitions().isEmpty());
+        assertEquals(1, response.getBody().totalLag());
+        verify(ownsOnlyOrders, times(1)).filter(eq(null), eq("test-cluster"), anyCollection());
+        verify(ownsOnlyOrders, never()).canAccess(any(), any(), any());
+    }
+
+    @Test
+    void aPartitionLabelWithoutADashDoesNotBreakTheRestriction() {
+        GroupInfo info = new GroupInfo("g", "STABLE", null, null, List.of(), List.of(), List.of("nodash"), 0);
+
+        assertEquals(java.util.Set.of("nodash"), info.topicNames());
+        assertTrue(info.restrictedTo(topic -> false).neverCommittedPartitions().isEmpty());
     }
 }

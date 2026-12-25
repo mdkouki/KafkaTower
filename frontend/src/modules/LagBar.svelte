@@ -34,6 +34,10 @@
     font-weight: 700;
   }
 
+  /* Severity is also a shape, so it does not depend on telling the colours apart. */
+  .lag-bar[data-severity='warn']::before { content: '▲ '; }
+  .lag-bar[data-severity='high']::before { content: '✖ '; }
+
   .bar {
     position: absolute;
     left: 0;
@@ -44,7 +48,7 @@
     background: var(--lag-color);
     opacity: 0.8;
     transform-origin: left;
-    transition: transform var(--duration-base) ease;
+    transition: transform var(--duration-base) var(--ease-standard);
   }
 
   @media (prefers-reduced-motion: reduce) {

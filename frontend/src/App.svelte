@@ -224,23 +224,7 @@
     display: flex;
     height: 100dvh;
     overflow: hidden;
-    background:
-      radial-gradient(720px circle at 12% -8%, color-mix(in srgb, var(--color-accent) 11%, transparent), transparent 65%),
-      radial-gradient(640px circle at 100% 100%, color-mix(in srgb, var(--color-accent-2) 8%, transparent), transparent 60%),
-      var(--color-bg);
-  }
-
-  /* Faint grid, fading out from the top-left corner. Static, so no motion concerns. */
-  .shell::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background-image:
-      linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-    background-size: 44px 44px;
-    mask-image: radial-gradient(ellipse at 0% 0%, #000 0%, transparent 75%);
+    background: var(--color-bg);
   }
 
   /* Sidebar */
@@ -280,7 +264,7 @@
   }
 
   .brand-sub {
-    font-size: 11px;
+    font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.1em;
     color: var(--color-text-muted);
@@ -311,7 +295,7 @@
     border: 1px solid var(--color-border-strong);
     border-radius: 4px;
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 12px;
     white-space: nowrap;
   }
 
@@ -344,7 +328,7 @@
   .nav-item.active {
     background: var(--color-accent-light);
     color: var(--color-accent);
-    box-shadow: inset 2px 0 0 var(--color-accent), 0 0 18px -8px var(--color-accent);
+    box-shadow: inset 2px 0 0 var(--color-accent);
   }
 
   .sidebar-spacer { flex: 1; }
@@ -390,9 +374,9 @@
     width: 26px;
     height: 26px;
     border-radius: var(--radius-full);
-    background: var(--gradient-accent);
+    background: var(--color-accent);
     color: var(--color-on-accent);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     display: flex;
     align-items: center;

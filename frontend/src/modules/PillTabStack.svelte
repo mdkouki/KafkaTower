@@ -66,15 +66,13 @@
     font-size: 12.5px;
     font-weight: 500;
     cursor: pointer;
-    transition: background var(--duration-fast) ease, border-color var(--duration-fast) ease, color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
+    transition: background var(--duration-fast) ease, border-color var(--duration-fast) ease, color var(--duration-fast) ease;
   }
   .tab:hover { border-color: var(--tab-color); color: var(--color-text-primary); }
   .tab.active {
     background: color-mix(in srgb, var(--tab-color) 14%, var(--color-surface-sunken));
     border-color: var(--tab-color);
     color: var(--color-text-primary);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--tab-color) 35%, transparent),
-                0 0 18px -6px color-mix(in srgb, var(--tab-color) 55%, transparent);
   }
 
   .tab-count {

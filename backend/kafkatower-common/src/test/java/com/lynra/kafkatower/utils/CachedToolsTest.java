@@ -2,8 +2,11 @@ package com.lynra.kafkatower.utils;
 
 import com.embabel.agent.api.annotation.LlmTool;
 import com.embabel.agent.api.tool.Tool;
+import com.embabel.agent.api.tool.ToolCallContext;
+import com.lynra.kafkatower.access.AssistantCaller;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.springframework.security.authentication.TestingAuthenticationToken;
 
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -103,6 +106,39 @@ class CachedToolsTest {
         tool.call(readCall("c1", "other"));
 
         assertThat(target.calls.get()).isEqualTo(3);
+    }
+
+    @Test
+    void eachCallerHasTheirOwnEntries() {
+        FakeTools target = new FakeTools();
+        Tool tool = read(target, new ToolResultCache(true, 100));
+
+        try {
+            AssistantCaller.register(new TestingAuthenticationToken("alice", "n"));
+            tool.call(readCall("c1", "t"));
+            AssistantCaller.register(new TestingAuthenticationToken("bob", "n"));
+            tool.call(readCall("c1", "t"));
+            tool.call(readCall("c1", "t"));
+        } finally {
+            AssistantCaller.clear();
+        }
+
+        assertThat(target.calls.get()).isEqualTo(2);
+    }
+
+    @Test
+    void theCallerNamedInTheCallContextIsTheOneTheToolSeesAndTheCacheKeysOn() {
+        FakeTools target = new FakeTools();
+        Tool tool = read(target, new ToolResultCache(true, 100));
+        ToolCallContext alice = AssistantCaller.contextOf(new TestingAuthenticationToken("alice", "n"));
+        ToolCallContext bob = AssistantCaller.contextOf(new TestingAuthenticationToken("bob", "n"));
+
+        tool.call(readCall("c1", "t"), alice);
+        tool.call(readCall("c1", "t"), bob);
+        tool.call(readCall("c1", "t"), bob);
+
+        assertThat(target.calls.get()).isEqualTo(2);
+        assertThat(AssistantCaller.current()).isNull();
     }
 
     @Test

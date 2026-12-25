@@ -3,6 +3,8 @@ package com.lynra.kafkatower.utils;
 import com.embabel.agent.api.tool.DelegatingTool;
 import com.embabel.agent.api.tool.Tool;
 import com.embabel.agent.api.tool.ToolCallContext;
+import com.lynra.kafkatower.access.AssistantCaller;
+import org.springframework.security.core.Authentication;
 
 import java.time.Duration;
 
@@ -10,6 +12,7 @@ import java.time.Duration;
 final class CachingTool implements DelegatingTool {
 
     private static final char KEY_SEPARATOR = '\u0000';
+    private static final String NO_CALLER = "";
 
     private final Tool delegate;
     private final ToolResultCache cache;
@@ -40,11 +43,21 @@ final class CachingTool implements DelegatingTool {
 
     @Override
     public Result call(String input) {
-        return cache.getOrLoad(keyPrefix + input, ttl, () -> delegate.call(input));
+        return cache.getOrLoad(keyOf(input, AssistantCaller.current()), ttl, () -> delegate.call(input));
     }
 
     @Override
     public Result call(String input, ToolCallContext context) {
-        return cache.getOrLoad(keyPrefix + input, ttl, () -> delegate.call(input, context));
+        return cache.getOrLoad(keyOf(input, callerOf(context)), ttl, () -> delegate.call(input, context));
+    }
+
+    /** What a tool returns can depend on who asks (topic access), so each caller has their own entries. */
+    private static Authentication callerOf(ToolCallContext context) {
+        Authentication named = AssistantCaller.fromContext(context);
+        return named != null ? named : AssistantCaller.current();
+    }
+
+    private String keyOf(String input, Authentication caller) {
+        return keyPrefix + (caller == null ? NO_CALLER : caller.getName()) + KEY_SEPARATOR + input;
     }
 }

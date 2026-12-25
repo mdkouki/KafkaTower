@@ -34,9 +34,7 @@
 </script>
 
 <div class="login-container">
-	<div class="login-glow" aria-hidden="true"></div>
-
-	<div class="login-box" in:fly={motionParams({ y: 16, duration: 320 })}>
+	<div class="login-box" in:fly={motionParams({ y: 16, duration: 200 })}>
 		<div class="brand">
 			<Logo size={32} />
 			<h1 translate="no">KafkaTower</h1>
@@ -106,15 +104,6 @@
 		height: 100dvh;
 		background: var(--color-bg);
 		overflow: hidden;
-	}
-
-	.login-glow {
-		position: absolute;
-		inset: 0;
-		background:
-			radial-gradient(560px circle at 18% 20%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 60%),
-			radial-gradient(480px circle at 85% 80%, color-mix(in srgb, var(--color-accent-2) 10%, transparent), transparent 60%);
-		pointer-events: none;
 	}
 
 	.login-box {
@@ -197,7 +186,6 @@
 
 	input:focus-visible {
 		border-color: var(--color-accent);
-		box-shadow: 0 0 0 3px var(--color-accent-light);
 	}
 
 	input:disabled {
@@ -212,7 +200,7 @@
 		font-size: 14px;
 		font-weight: 600;
 		cursor: pointer;
-		transition: transform var(--duration-fast) var(--ease-spring), box-shadow var(--duration-base) ease;
+		transition: transform var(--duration-fast) var(--ease-standard), box-shadow var(--duration-base) ease;
 		text-decoration: none;
 		display: inline-block;
 		text-align: center;
@@ -220,12 +208,8 @@
 	}
 
 	.btn-primary {
-		background: var(--gradient-accent);
+		background: var(--color-accent);
 		color: var(--color-on-accent);
-	}
-
-	.btn-primary:hover:not(:disabled) {
-		box-shadow: var(--shadow-glow);
 	}
 
 	.btn-primary:active:not(:disabled) {

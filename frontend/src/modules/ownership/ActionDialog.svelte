@@ -39,7 +39,7 @@
   .overlay { position: fixed; inset: 0; background: var(--scrim); z-index: var(--z-overlay); display: flex; align-items: center; justify-content: center; }
   .dialog {
     background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg);
-    box-shadow: 0 18px 48px var(--scrim);
+    box-shadow: var(--shadow-lg);
     padding: 0; width: min(560px, 94vw); max-height: 90dvh; overflow-y: auto; display: flex; flex-direction: column;
   }
   h3 { margin: 0; padding: 16px 20px; font-size: 15px; font-weight: 600; border-bottom: 1px solid var(--color-border); }

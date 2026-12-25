@@ -124,7 +124,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     font-family: var(--font-sans, inherit);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 400;
     color: var(--color-text-muted);
   }

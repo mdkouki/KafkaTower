@@ -1,5 +1,7 @@
 package com.lynra.kafkatower.tools;
 
+import com.lynra.kafkatower.access.AllowAllTopicAccess;
+import com.lynra.kafkatower.service.AclTopicFilter;
 import com.lynra.kafkatower.offload.presentation.OffloadingListPresenter;
 import com.lynra.kafkatower.offload.collections.CollectionStore;
 import com.lynra.kafkatower.offload.collections.OffloadRecorder;
@@ -33,7 +35,8 @@ class RegistryQueryToolsTest {
     private final CollectionStore collectionStore = new InMemoryCollectionStore(600, 200_000);
     private final OffloadRecorder recorder = new OffloadRecorder();
     private final RegistryQueryTools tools = new RegistryQueryTools(topicStore, aclStore,
-            new TopicGroupLagService(groupService), new OffloadingListPresenter(collectionStore, recorder, 5));
+            new TopicGroupLagService(groupService), new OffloadingListPresenter(collectionStore, recorder, 5), new AllowAllTopicAccess(),
+            new AclTopicFilter(new AllowAllTopicAccess(), topicStore));
 
     @BeforeEach
     void seed() {

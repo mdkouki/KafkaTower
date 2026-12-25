@@ -1,5 +1,7 @@
 package com.lynra.kafkatower;
 
+import com.lynra.kafkatower.access.AllowAllTopicAccess;
+import com.lynra.kafkatower.access.TopicAccess;
 import com.lynra.kafkatower.controller.TopicOwnershipSettingsController;
 import com.lynra.kafkatower.ownership.OwnershipLookup;
 import com.lynra.kafkatower.ownership.domain.OwnershipEventRepository;
@@ -63,6 +65,16 @@ class TopicOwnershipDisabledBootTest {
         assertThat(context.getBeanNamesForType(OwnershipRequestRepository.class)).isEmpty();
         assertThat(context.getBeanNamesForType(OwnershipEventRepository.class)).isEmpty();
         assertThat(context.containsBean("ownershipQueryTools")).isFalse();
+    }
+
+    @Test
+    void everyTopicStaysAccessible() {
+        assertThat(context.getBeansOfType(TopicAccess.class).values()).singleElement().isInstanceOf(AllowAllTopicAccess.class);
+    }
+
+    @Test
+    void theTopicNamesEndpointDoesNotExist() throws Exception {
+        mvc.perform(get("/api/ownership/topic-names?cluster=prod").session(admin)).andExpect(status().isNotFound());
     }
 
     @Test

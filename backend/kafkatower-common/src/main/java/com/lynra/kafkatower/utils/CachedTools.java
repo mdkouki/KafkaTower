@@ -31,6 +31,7 @@ public class CachedTools {
         Class<?> type = ClassUtils.getUserClass(toolObject);
         Map<String, Duration> ttlByToolName = ttlByToolName(type);
         return Tool.fromInstance(toolObject).stream()
+                .<Tool>map(CallerBindingTool::new)
                 .map(tool -> ttlByToolName.containsKey(tool.getDefinition().getName())
                         ? new CachingTool(tool, type.getName(), cache, ttlByToolName.get(tool.getDefinition().getName()))
                         : tool)

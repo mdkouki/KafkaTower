@@ -179,7 +179,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: background var(--duration-fast) ease, color var(--duration-fast) ease, transform var(--duration-fast) var(--ease-spring);
+    transition: background var(--duration-fast) ease, color var(--duration-fast) ease, transform var(--duration-fast) var(--ease-standard);
   }
 
   .close-btn:hover {
@@ -230,13 +230,13 @@
     font-size: 12px;
     cursor: pointer;
     color: var(--color-text-muted);
-    transition: background var(--duration-fast) ease, color var(--duration-fast) ease, transform var(--duration-fast) var(--ease-spring);
+    transition: background var(--duration-fast) ease, color var(--duration-fast) ease, transform var(--duration-fast) var(--ease-standard);
   }
 
   .tab:hover { transform: translateY(-1px); }
 
   .tab.active {
-    background: var(--gradient-accent);
+    background: var(--color-accent);
     border-color: var(--color-accent);
     color: var(--color-on-accent);
   }
@@ -252,7 +252,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: background var(--duration-fast) ease, transform var(--duration-fast) var(--ease-spring);
+    transition: background var(--duration-fast) ease, transform var(--duration-fast) var(--ease-standard);
   }
 
   .reload-btn:hover {

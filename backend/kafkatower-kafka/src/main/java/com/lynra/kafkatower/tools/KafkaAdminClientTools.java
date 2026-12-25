@@ -2,6 +2,9 @@ package com.lynra.kafkatower.tools;
 
 import com.embabel.agent.api.annotation.LlmTool;
 import com.embabel.agent.api.annotation.EmbabelComponent;
+import com.lynra.kafkatower.access.AclTopicNames;
+import com.lynra.kafkatower.access.AssistantCaller;
+import com.lynra.kafkatower.access.TopicAccess;
 import com.lynra.kafkatower.offload.ListPresenter;
 import com.lynra.kafkatower.kafka.AdminClientErrors;
 import com.lynra.kafkatower.kafka.GroupInfo;
@@ -24,6 +27,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -50,11 +54,50 @@ public class KafkaAdminClientTools {
     private final Map<String, AdminClient> kafkaAdminMap;
     private final GroupService groupService;
     private final ListPresenter presenter;
+    private final TopicAccess topicAccess;
 
-    public KafkaAdminClientTools(Map<String, AdminClient> kafkaAdminMap, GroupService groupService, ListPresenter presenter) {
+    public KafkaAdminClientTools(Map<String, AdminClient> kafkaAdminMap, GroupService groupService, ListPresenter presenter,
+                                 TopicAccess topicAccess) {
         this.kafkaAdminMap = kafkaAdminMap;
         this.groupService = groupService;
         this.presenter = presenter;
+        this.topicAccess = topicAccess;
+    }
+
+    private boolean mayAccess(String cluster, String topic) {
+        return topicAccess.canAccess(AssistantCaller.current(), cluster, topic);
+    }
+
+    private Set<String> accessibleAmong(String cluster, Set<String> topics) {
+        if (topicAccess.isUnrestricted(AssistantCaller.current())) return topics;
+        return Set.copyOf(topicAccess.filter(AssistantCaller.current(), cluster, topics));
+    }
+
+    private static String topicNotFound(String cluster, String topic) {
+        return "Topic '" + topic + "' not found in cluster '" + cluster + "'.";
+    }
+
+    private Collection<AclBinding> visibleBindings(String cluster, Collection<AclBinding> bindings) throws Exception {
+        if (topicAccess.isUnrestricted(AssistantCaller.current())) return bindings;
+        Predicate<String> visibleName = AclTopicNames.visibleFor(accessibleTopicNames(cluster));
+        return bindings.stream()
+                .filter(binding -> binding.pattern().resourceType() != ResourceType.TOPIC || visibleName.test(aclName(binding)))
+                .toList();
+    }
+
+    private static String aclName(AclBinding binding) {
+        boolean prefixed = binding.pattern().patternType() == PatternType.PREFIXED;
+        return prefixed ? binding.pattern().name() + "*" : binding.pattern().name();
+    }
+
+    private Set<String> accessibleTopicNames(String cluster) throws Exception {
+        return accessibleAmong(cluster, admin(cluster).listTopics().names().get(TIMEOUT_SEC, TimeUnit.SECONDS));
+    }
+
+    private GroupInfo visibleTo(String cluster, GroupInfo info) {
+        if (info == null || topicAccess.isUnrestricted(AssistantCaller.current())) return info;
+        Set<String> accessible = accessibleAmong(cluster, info.topicNames());
+        return info.restrictedTo(accessible::contains);
     }
 
     private AdminClient admin(String cluster) {
@@ -153,7 +196,7 @@ public class KafkaAdminClientTools {
             return "Invalid regex '" + regex + "': " + e.getDescription();
         }
         try {
-            Set<String> allTopics = admin(clusterName).listTopics().names().get(TIMEOUT_SEC, TimeUnit.SECONDS);
+            Set<String> allTopics = accessibleTopicNames(clusterName);
             List<String> filtered = allTopics.stream()
                     .filter(t -> pattern.matcher(t).find())
                     .sorted()
@@ -174,12 +217,13 @@ public class KafkaAdminClientTools {
             """)
     @CachedTool(ttlSeconds = 30)
     public String describeTopic(String clusterName, String topicName) {
+        if (!mayAccess(clusterName, topicName)) return topicNotFound(clusterName, topicName);
         try {
             Map<String, TopicDescription> desc = admin(clusterName)
                     .describeTopics(List.of(topicName))
                     .allTopicNames().get(TIMEOUT_SEC, TimeUnit.SECONDS);
             TopicDescription topic = desc.get(topicName);
-            if (topic == null) return "Topic '" + topicName + "' not found in cluster '" + clusterName + "'.";
+            if (topic == null) return topicNotFound(clusterName, topicName);
 
             List<TopicPartitionInfo> partitions = topic.partitions();
             long underReplicated = partitions.stream().filter(KafkaAdminClientTools::isUnderReplicated).count();
@@ -200,13 +244,14 @@ public class KafkaAdminClientTools {
     @LlmTool(description = "Describe topic-level config overrides: retention.ms, cleanup.policy, min.insync.replicas, etc. Parameter clusterName: name of the Kafka cluster. Parameter topicName: topic name.")
     @CachedTool(ttlSeconds = 30)
     public String describeTopicConfigs(String clusterName, String topicName) {
+        if (!mayAccess(clusterName, topicName)) return topicNotFound(clusterName, topicName);
         try {
             ConfigResource resource = new ConfigResource(ConfigResource.Type.TOPIC, topicName);
             Map<ConfigResource, Config> configs = admin(clusterName)
                     .describeConfigs(List.of(resource))
                     .all().get(TIMEOUT_SEC, TimeUnit.SECONDS);
             Config config = configs.get(resource);
-            if (config == null) return "Topic '" + topicName + "' not found in cluster '" + clusterName + "'.";
+            if (config == null) return topicNotFound(clusterName, topicName);
             List<String> rows = config.entries().stream()
                     .filter(e -> e.source() == ConfigEntry.ConfigSource.DYNAMIC_TOPIC_CONFIG || !e.isDefault())
                     .filter(e -> !isSensitiveConfig(e))
@@ -241,7 +286,7 @@ public class KafkaAdminClientTools {
     @CachedTool(ttlSeconds = 30)
     public String describeTopicConfigsBulk(String clusterName, String topicNamePattern, String configNamePattern, int maxTopics) {
         try {
-            Set<String> allTopics = admin(clusterName).listTopics().names().get(TIMEOUT_SEC, TimeUnit.SECONDS);
+            Set<String> allTopics = accessibleTopicNames(clusterName);
             List<String> matchingTopics = allTopics.stream()
                     .filter(t -> matchesPattern(t, topicNamePattern))
                     .sorted()
@@ -317,7 +362,7 @@ public class KafkaAdminClientTools {
     @CachedTool(ttlSeconds = 30)
     public String findTopicsByCriteria(String clusterName, String topicNamePattern, String field, String operator, String value) {
         try {
-            Set<String> allTopics = admin(clusterName).listTopics().names().get(TIMEOUT_SEC, TimeUnit.SECONDS);
+            Set<String> allTopics = accessibleTopicNames(clusterName);
             List<String> candidates = allTopics.stream()
                     .filter(t -> matchesPattern(t, topicNamePattern))
                     .sorted()
@@ -407,12 +452,13 @@ public class KafkaAdminClientTools {
     @LlmTool(description = "List each partition's earliest and latest offsets for a topic, showing the current message count per partition. Parameter clusterName: name of the Kafka cluster. Parameter topicName: topic name.")
     @CachedTool(ttlSeconds = 15)
     public String listTopicPartitions(String clusterName, String topicName) {
+        if (!mayAccess(clusterName, topicName)) return topicNotFound(clusterName, topicName);
         try {
             Map<String, TopicDescription> desc = admin(clusterName)
                     .describeTopics(List.of(topicName))
                     .allTopicNames().get(TIMEOUT_SEC, TimeUnit.SECONDS);
             TopicDescription topic = desc.get(topicName);
-            if (topic == null) return "Topic '" + topicName + "' not found in cluster '" + clusterName + "'.";
+            if (topic == null) return topicNotFound(clusterName, topicName);
 
             List<TopicPartitionInfo> partitions = topic.partitions();
             Map<TopicPartition, OffsetSpec> earliestSpecs = new LinkedHashMap<>();
@@ -489,7 +535,7 @@ public class KafkaAdminClientTools {
     @CachedTool(ttlSeconds = 15)
     public String describeConsumerGroup(String clusterName, String groupId) {
         try {
-            GroupInfo info = groupService.getGroupState(groupId, clusterName);
+            GroupInfo info = visibleTo(clusterName, groupService.getGroupState(groupId, clusterName));
             if (info == null) return "Consumer group '" + groupId + "' not found in cluster '" + clusterName + "'.";
 
             List<String> memberRows = info.members().stream()
@@ -519,7 +565,7 @@ public class KafkaAdminClientTools {
     @CachedTool(ttlSeconds = 15)
     public String listConsumerGroupOffsets(String clusterName, String groupId) {
         try {
-            GroupInfo info = groupService.getGroupState(groupId, clusterName);
+            GroupInfo info = visibleTo(clusterName, groupService.getGroupState(groupId, clusterName));
             if (info == null)
                 return "Consumer group '" + groupId + "' has no committed offsets and no live assignment in cluster '" + clusterName + "'.";
 
@@ -571,8 +617,8 @@ public class KafkaAdminClientTools {
             AclBindingFilter filter = new AclBindingFilter(
                     ResourcePatternFilter.ANY,
                     new AccessControlEntryFilter(principal, null, AclOperation.ANY, AclPermissionType.ANY));
-            Collection<AclBinding> acls = admin(clusterName)
-                    .describeAcls(filter).values().get(TIMEOUT_SEC, TimeUnit.SECONDS);
+            Collection<AclBinding> acls = visibleBindings(clusterName, admin(clusterName)
+                    .describeAcls(filter).values().get(TIMEOUT_SEC, TimeUnit.SECONDS));
             if (acls.isEmpty()) return "No ACLs found for principal '" + principal + "' in cluster '" + clusterName + "'.";
             List<String> rows = acls.stream()
                     .sorted(Comparator.comparing(a -> a.pattern().name()))
@@ -592,6 +638,7 @@ public class KafkaAdminClientTools {
     @LlmTool(description = "List all ACLs that grant access to a specific topic — including PREFIXED and wildcard ('*') bindings that cover it, not just an exact-name literal match. Output is bounded to one resource. Parameter clusterName: name of the Kafka cluster. Parameter topicName: topic name.")
     @CachedTool(ttlSeconds = 30)
     public String listAclsForTopic(String clusterName, String topicName) {
+        if (!mayAccess(clusterName, topicName)) return "No ACLs found for topic '" + topicName + "' in cluster '" + clusterName + "'.";
         try {
             // PatternType.MATCH resolves PREFIXED and wildcard bindings that actually grant
             // access to topicName; PatternType.ANY only matches an exact-name LITERAL binding

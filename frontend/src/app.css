@@ -10,26 +10,26 @@
   default: true;
   prefersdark: true;
   color-scheme: dark;
-  --color-base-100: #0d121c;
-  --color-base-200: #090d15;
-  --color-base-300: #1c2638;
-  --color-base-content: #eef2fb;
-  --color-primary: #22d3ee;
-  --color-primary-content: #04141a;
-  --color-secondary: #8b7cff;
-  --color-secondary-content: #120b33;
-  --color-accent: #22d3ee;
-  --color-accent-content: #04141a;
-  --color-neutral: #131a27;
-  --color-neutral-content: #eef2fb;
-  --color-info: #8b7cff;
-  --color-info-content: #120b33;
-  --color-success: #4ade80;
-  --color-success-content: #04200f;
-  --color-warning: #fbbf24;
-  --color-warning-content: #2b1d00;
-  --color-error: #fb7185;
-  --color-error-content: #2d0a10;
+  --color-base-100: #1a1d23;
+  --color-base-200: #101317;
+  --color-base-300: #2c3139;
+  --color-base-content: #e4e7ec;
+  --color-primary: #6fb3c4;
+  --color-primary-content: #0f1317;
+  --color-secondary: #a39cd8;
+  --color-secondary-content: #14122a;
+  --color-accent: #6fb3c4;
+  --color-accent-content: #0f1317;
+  --color-neutral: #21252c;
+  --color-neutral-content: #e4e7ec;
+  --color-info: #a39cd8;
+  --color-info-content: #14122a;
+  --color-success: #7bbf94;
+  --color-success-content: #0e1a13;
+  --color-warning: #d2ae72;
+  --color-warning-content: #20170a;
+  --color-error: #e29595;
+  --color-error-content: #2a1111;
   --radius-selector: 0.5rem;
   --radius-field: 0.375rem;
   --radius-box: 0.625rem;
@@ -48,45 +48,47 @@
 :root {
   color-scheme: dark;
 
-  /* Surfaces — one dark system used everywhere, no light/dark toggle. */
-  --color-bg: #070a10;
+  /* Surfaces — one softened dark system used everywhere, no light/dark toggle. No pure black
+     or white: the page, panels and overlays are neutral slate tones. */
+  --color-bg: #14171c;
   --color-surface: var(--color-base-100);
-  --color-surface-raised: #131a27;
-  --color-surface-hover: #182133;
+  --color-surface-raised: #21252c;
+  --color-surface-hover: #272c34;
   --color-surface-sunken: var(--color-base-200);
   --color-border: var(--color-base-300);
-  --color-border-strong: #2a3750;
+  /* Boundary of a control (input, checkbox): 3:1 against every surface, unlike the subtle separators. */
+  --color-border-strong: #737b89;
 
-  /* Text. Muted is ~6:1 on --color-surface (WCAG AA needs 4.5:1 for small text). */
+  /* Text. Every pair against every surface is checked by app.css.test.js (AA, 4.5:1). */
   --color-text-primary: var(--color-base-content);
-  --color-text-secondary: #aab4c8;
-  --color-text-muted: #8793a8;
+  --color-text-secondary: #b0b7c3;
+  --color-text-muted: #939bab;
 
-  /* Accent: electric cyan marks selection, focus and live state. Violet is the secondary
-     data colour. Both come from the daisyUI theme above. */
-  --color-accent-hover: #67e3f5;
-  --color-accent-light: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  /* Accent: a calm teal for small elements only — selection, focus, primary actions, live state.
+     Violet is the secondary data colour. Both come from the daisyUI theme above. */
+  --color-accent-hover: #8ac3d1;
+  --color-accent-light: color-mix(in srgb, var(--color-accent) 14%, transparent);
   --color-accent-2: var(--color-secondary);
   --color-on-accent: var(--color-primary-content);
-  --gradient-accent: linear-gradient(135deg, #22d3ee 0%, #0ea5b7 100%);
 
-  /* Status colours (stable/green, warning/amber, alert/rose). Green is deliberately far
-     from the cyan accent so "selected" and "healthy" never look alike. */
+  /* Light, softened ground for rendered diagrams and charts, which draw dark ink. */
+  --color-diagram-surface: #e4e7ec;
+
+  /* Status colours (stable/green, warning/amber, alert/rose), desaturated. Each status also
+     carries a text label or icon wherever it is shown. */
   --color-danger: var(--color-error);
   --color-success-soft: color-mix(in srgb, var(--color-success) 12%, transparent);
   --color-warning-soft: color-mix(in srgb, var(--color-warning) 12%, transparent);
   --color-danger-soft: color-mix(in srgb, var(--color-danger) 12%, transparent);
   --color-danger-border: color-mix(in srgb, var(--color-danger) 32%, transparent);
 
-  /* Elevation */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 4px 10px -2px rgba(0, 0, 0, 0.45), 0 2px 4px -2px rgba(0, 0, 0, 0.35);
-  --shadow-lg: 0 16px 32px -8px rgba(0, 0, 0, 0.55), 0 4px 10px -4px rgba(0, 0, 0, 0.4);
-  --highlight-top: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  /* Glow is a signal, not decoration: only selection, focus and live state use it. */
-  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--color-accent) 45%, transparent),
-                 0 0 24px -6px color-mix(in srgb, var(--color-accent) 55%, transparent);
+  /* Elevation: soft and subtle, never a coloured glow. */
+  --shadow-sm: 0 1px 2px 0 rgba(8, 10, 13, 0.25);
+  --shadow-md: 0 2px 8px -2px rgba(8, 10, 13, 0.3);
+  --shadow-lg: 0 8px 24px -8px rgba(8, 10, 13, 0.4);
+  --highlight-top: inset 0 1px 0 rgba(228, 231, 236, 0.03);
 
+  /* Selection and focus are a plain outline. */
   --focus-ring: 2px solid var(--color-accent);
   --focus-ring-offset: 2px;
 
@@ -95,22 +97,22 @@
   --radius-lg: 14px;
   --radius-full: 9999px;
 
-  /* Floating/overlay glass */
-  --glass-bg: rgba(13, 18, 28, 0.82);
-  --glass-border: rgba(148, 163, 184, 0.14);
-  --glass-blur: 14px;
-  --scrim: rgba(4, 6, 10, 0.6);
+  /* Overlays */
+  --glass-bg: rgba(26, 29, 35, 0.96);
+  --glass-border: rgba(160, 170, 185, 0.14);
+  --glass-blur: 6px;
+  --scrim: rgba(12, 14, 18, 0.6);
 
   /* Stacking order, lowest to highest. */
   --z-chat: 100;
   --z-overlay: 200;
   --z-lightbox: 300;
 
-  /* Motion — every component-level transition/spring reads these so reduced-motion
-     can be honored from one place. */
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --duration-fast: 140ms;
-  --duration-base: 220ms;
+  /* Motion — short and subtle (100–250 ms), no overshoot. Every component-level transition
+     reads these so reduced-motion can be honored from one place. */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
 
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
@@ -192,27 +194,11 @@ button, a, input, select, textarea, [role="tab"], [role="button"] {
   overscroll-behavior: contain;
 }
 
-/* Pulsing "live" indicator; animates transform/opacity only and is static under reduced motion. */
-@keyframes live-pulse {
-  from { transform: scale(1); opacity: 0.7; }
-  to { transform: scale(2.6); opacity: 0; }
-}
+/* "Live" marker: a plain dot, always paired with a text label where it is used. */
 .live-dot {
-  position: relative;
   display: inline-block;
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: var(--radius-full);
   background: var(--color-success);
-}
-.live-dot::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--color-success);
-  animation: live-pulse 2.4s ease-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .live-dot::after { animation: none; opacity: 0; }
 }

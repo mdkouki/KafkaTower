@@ -32,8 +32,8 @@
     topicNames = [];
     if (!cluster) return;
     try {
-      const res = await fetch(`/api/topics?clusterName=${encodeURIComponent(cluster)}`);
-      topicNames = res.ok ? (await res.json()).map((t) => t.name) : [];
+      const res = await fetch(`/api/ownership/topic-names?cluster=${encodeURIComponent(cluster)}`);
+      topicNames = res.ok ? await res.json() : [];
     } catch {
       topicNames = [];
     }

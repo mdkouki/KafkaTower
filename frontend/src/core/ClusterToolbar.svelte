@@ -76,7 +76,7 @@
   }
 
   .toolbar-label {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -123,7 +123,7 @@
   .status-chip {
     padding: 2px 9px;
     border-radius: var(--radius-full);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
   }
   .status-chip.error {

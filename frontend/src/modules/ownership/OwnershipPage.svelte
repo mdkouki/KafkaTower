@@ -90,7 +90,7 @@
   .own-nav-item { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; font-size: 13px; font-weight: 500; color: var(--color-text-secondary); background: transparent; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
   .own-nav-item:hover { color: var(--color-text-primary); background: var(--color-surface-hover); }
   .own-nav-item.active { color: var(--color-text-primary); background: var(--color-surface-raised); box-shadow: 0 0 0 1px var(--color-border-strong); }
-  .own-count { min-width: 18px; padding: 0 6px; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; color: var(--color-on-accent); background: var(--color-accent); border-radius: var(--radius-full); }
+  .own-count { min-width: 18px; padding: 0 6px; font-size: 12px; font-weight: 600; line-height: 18px; text-align: center; color: var(--color-on-accent); background: var(--color-accent); border-radius: var(--radius-full); }
   .view { display: flex; flex-direction: column; gap: 14px; }
 
   .ownership :global(.own-table-wrap) { overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
@@ -98,21 +98,22 @@
   .ownership :global(th), .ownership :global(td) { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--color-border); vertical-align: top; }
   .ownership :global(tbody tr:last-child td) { border-bottom: 0; }
   .ownership :global(tbody tr:hover) { background: var(--color-surface-hover); }
-  .ownership :global(th) { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-secondary); background: var(--color-surface-sunken); white-space: nowrap; }
+  .ownership :global(th) { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-secondary); background: var(--color-surface-sunken); white-space: nowrap; }
   .ownership :global(.toolbar) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .ownership :global(.toolbar.own-spread) { justify-content: space-between; }
   .ownership :global(.muted) { color: var(--color-text-muted); font-size: 12px; }
   .ownership :global(.own-topic) { font-family: var(--font-mono); font-size: 12px; color: var(--color-text-primary); }
 
-  .ownership :global(.tag), .ownership :global(.own-chip) { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 1px 8px; border-radius: var(--radius-full); background: var(--color-surface-hover); color: var(--color-text-secondary); border: 1px solid var(--color-border); margin-right: 4px; white-space: nowrap; }
+  .ownership :global(.tag), .ownership :global(.own-chip) { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 1px 8px; border-radius: var(--radius-full); background: var(--color-surface-hover); color: var(--color-text-secondary); border: 1px solid var(--color-border); margin-right: 4px; white-space: nowrap; }
   .ownership :global(.own-chip.team) { color: var(--color-accent); background: var(--color-accent-light); border-color: transparent; font-weight: 600; }
   .ownership :global(.tag.warn) { background: var(--color-warning-soft); color: var(--color-warning); border-color: transparent; font-weight: 600; }
 
-  .ownership :global(.own-badge) { display: inline-block; padding: 1px 9px; font-size: 11px; font-weight: 600; text-transform: capitalize; border-radius: var(--radius-full); background: var(--color-surface-hover); color: var(--color-text-secondary); }
+  .ownership :global(.own-badge) { display: inline-block; padding: 1px 9px; font-size: 12px; font-weight: 600; text-transform: capitalize; border-radius: var(--radius-full); background: var(--color-surface-hover); color: var(--color-text-secondary); }
   .ownership :global(.own-badge.pending) { background: var(--color-warning-soft); color: var(--color-warning); }
   .ownership :global(.own-badge.approved) { background: var(--color-success-soft); color: var(--color-success); }
   .ownership :global(.own-badge.rejected) { background: var(--color-danger-soft); color: var(--color-danger); }
   .ownership :global(.own-badge.superseded), .ownership :global(.own-badge.withdrawn) { background: var(--color-surface-hover); color: var(--color-text-muted); text-decoration: line-through; }
+  .ownership :global(.own-badge.aged)::before { content: '⚠ '; }
   .ownership :global(.own-badge.aged) { background: var(--color-danger-soft); color: var(--color-danger); box-shadow: inset 0 0 0 1px var(--color-danger-border); }
   .ownership :global(tr.own-aged td:first-child) { box-shadow: inset 3px 0 0 var(--color-danger); }
 
