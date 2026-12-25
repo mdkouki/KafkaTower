@@ -57,7 +57,7 @@
 </script>
 
 <form class="card" on:submit|preventDefault={() => search(0)}>
-  <div class="toolbar">
+  <div class="toolbar own-filters">
     <div class="field"><label for="ar-topic">Topic contains</label><input id="ar-topic" name="topic" autocomplete="off" bind:value={filters.topic} /></div>
     <div class="field"><label for="ar-cluster">Cluster</label>
       <select id="ar-cluster" name="cluster" bind:value={filters.cluster}><option value="">All</option>{#each clusters as c (c)}<option value={c}>{c}</option>{/each}</select></div>
@@ -88,26 +88,28 @@
 {#if loading}
   <StateBlock kind="loading" message="Searching…" inline />
 {:else if result.items.length === 0}
-  <StateBlock kind="empty" title="No archived requests match" inline />
+  <div class="own-empty">
+    <StateBlock kind="empty" title="No archived requests match" message="Decided requests appear here. Widen or clear the filters to see more." inline />
+  </div>
 {:else}
-  <table>
+  <div class="own-table-wrap"><table>
     <thead><tr><th>Decided</th><th>Outcome</th><th>Topic</th><th>Type</th><th>Requesting team</th><th>Owner then</th><th>Requester</th><th></th></tr></thead>
     <tbody>
       {#each result.items as r (r.id)}
         <tr>
           <td>{new Date(r.outcome.decidedAt).toLocaleString()}</td>
-          <td>{r.outcome.state.toLowerCase()}</td>
-          <td translate="no">{r.cluster} / {r.topic}</td>
+          <td><span class="own-badge {r.outcome.state.toLowerCase()}">{r.outcome.state.toLowerCase()}</span></td>
+          <td class="own-topic" translate="no">{r.cluster} / {r.topic}</td>
           <td>{r.type === 'TAKE' ? 'take' : 'handover'}</td>
-          <td>{r.initiator.name}</td>
-          <td>{r.ownerAtRequest ? r.ownerAtRequest.name : '—'}</td>
+          <td><span class="own-chip team">{r.initiator.name}</span></td>
+          <td>{#if r.ownerAtRequest}<span class="own-chip team">{r.ownerAtRequest.name}</span>{:else}—{/if}</td>
           <td>{r.requesterName}</td>
           <td><button type="button" class="btn btn-xs" on:click={() => open(r)}>Details</button></td>
         </tr>
       {/each}
     </tbody>
-  </table>
-  <div class="toolbar">
+  </table></div>
+  <div class="toolbar own-spread">
     <button type="button" class="btn btn-xs" disabled={page === 0} on:click={() => search(page - 1)}>Previous</button>
     <span>Page {page + 1} of {pages} · {result.total} requests</span>
     <button type="button" class="btn btn-xs" disabled={page + 1 >= pages} on:click={() => search(page + 1)}>Next</button>
@@ -117,7 +119,7 @@
 {#if detail}
   <section class="card" aria-label="Request {detail.request.id}">
     <header class="toolbar">
-      <strong>Request #{detail.request.id} — <span translate="no">{detail.request.cluster} / {detail.request.topic}</span></strong>
+      <strong>Request #{detail.request.id} — <span class="own-topic" translate="no">{detail.request.cluster} / {detail.request.topic}</span></strong>
       <button type="button" class="btn btn-xs btn-ghost" on:click={() => (detail = null)}>Close</button>
     </header>
     <p><strong>Reason:</strong> {detail.request.reason}</p>
@@ -130,10 +132,15 @@
       {/each}
     </ul>
     <h4>Decision</h4>
-    <p>{detail.request.outcome.state.toLowerCase()} by {detail.request.outcome.actorName}
+    <p><span class="own-badge {detail.request.outcome.state.toLowerCase()}">{detail.request.outcome.state.toLowerCase()}</span> by {detail.request.outcome.actorName}
       on {new Date(detail.request.outcome.decidedAt).toLocaleString()}{detail.request.outcome.comment ? `: “${detail.request.outcome.comment}”` : ''}</p>
     {#if detail.request.outcome.supersededByRequestId}<p>Superseded by request #{detail.request.outcome.supersededByRequestId}.</p>{/if}
     {#if detail.supersededRequests.length}<p>Closed as superseded: {detail.supersededRequests.map((s) => `#${s.id}`).join(', ')}.</p>{/if}
     {#if detail.batchSiblings.length}<p>Same batch: {detail.batchSiblings.map((s) => `#${s.id} ${s.topic} (${s.state.toLowerCase()})`).join(', ')}.</p>{/if}
   </section>
 {/if}
+
+<style>
+  .own-filters { align-items: flex-end; }
+  .own-filters :global(.field) { min-width: 140px; }
+</style>

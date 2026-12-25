@@ -168,11 +168,13 @@ The frontend is Svelte (`frontend/`), split into a core and one module per speci
 
 ### 1. Start the demo environment (optional)
 
-`compose.yml` brings up PostgreSQL, Kafka with demo applications, AKHQ, VictoriaMetrics, OpenSearch with Fluent Bit, an OpenTelemetry collector and Phoenix, so every specialist has something to query:
+`compose.yml` brings up PostgreSQL, Kafka with demo applications, AKHQ, VictoriaMetrics, OpenSearch with Fluent Bit, an OpenTelemetry collector, Phoenix and a ready-to-use KafkaTower (see [Demo with ownership](#demo-with-ownership)), so every specialist has something to query:
 
 ```bash
 docker compose up -d
 ```
+
+KafkaTower itself is then at **http://localhost:8089**; nothing needs to be set up. To run it from source instead, skip the `kafkatower` and `kafkatower-seed` services (`docker compose up -d postgres kafka acl-init`) so port 8089 stays free.
 
 Prefer Prometheus to VictoriaMetrics? `docker compose --profile prometheus up -d prometheus`, then point the app at `http://localhost:9090` under *Settings → Metrics* (see step 5), or start it with `AGENT_METRICS_URL=http://localhost:9090`.
 
@@ -207,7 +209,7 @@ Go to **http://localhost:8089** and sign in.
 | `admin`  | `admin123` | Admin |
 | `user`   | `user123`  | User  |
 
-These are development defaults. Change them before exposing the app to anyone.
+These are development defaults. Change them before exposing the app to anyone. The demo container of `compose.yml` adds more users, see [Demo with ownership](#demo-with-ownership).
 
 ### 5. Configure from the Settings panel
 
@@ -225,7 +227,7 @@ Admins configure the Kafka clusters and the integrations from **Settings** (bott
 | **Tracing** | OTLP endpoint and auth header | Connects to the endpoint |
 | **Ownership** | Enable toggle for topic ownership (off by default) | None; saving restarts the context |
 
-The JAAS users stay in `application.yml` and are always available as the fallback. If a bad security setting still locks you out, delete the `security` row of the `admin_settings` table and restart.
+The JAAS users stay in `application.yml` and are always available as the fallback (the demo container of `compose.yml` overrides them through environment variables, keeping `admin` and `user`). If a bad security setting still locks you out, delete the `security` row of the `admin_settings` table and restart.
 
 Saving a change applies it right away: the application restarts its Spring context (a few seconds, you sign in again). Saving identical values only re-verifies them and does not restart.
 
@@ -256,3 +258,32 @@ Any team member can file a **take** or **handover** request (one reason, one or 
 Ownership is informational: it grants and restricts nothing. Read access goes through one lookup service, also exposed read-only to API tokens at `GET /api/v1/ownership/owner?cluster=&topic=` and `GET /api/v1/ownership/team-topics?team=[&cluster=]`, and to the assistant as the tools `whoOwnsTopic` and `topicsOfTeam`. Switching the feature off keeps all data.
 
 Optional properties: `topic-ownership.aging-threshold-days` (default 14, pending requests older than this are highlighted) and `topic-ownership.csv-max-rows` (default 10000, cap of the archive CSV export). The reason is limited to 1000 characters.
+
+#### Demo with ownership
+
+`docker compose up -d` builds and starts KafkaTower at **http://localhost:8089** with ownership already enabled, the Kafka cluster `demo` already defined, and three teams that own the demo topics. Nothing needs to be set up: sign in and open **Ownership**. The LLM is not configured; set it under *Settings → LLM* if you want the assistant. The port is bound to `127.0.0.1` only, so the demo is reachable from this machine only.
+
+| Username            | Password      | Role  | Team        |
+|---------------------|---------------|-------|-------------|
+| `admin`             | `admin123`    | Admin | none        |
+| `user`              | `user123`     | User  | none        |
+| `alice.orders`      | `alice123`    | User  | Orders      |
+| `bob.orders`        | `bob123`      | User  | Orders      |
+| `carol.fulfillment` | `carol123`    | User  | Fulfillment |
+| `dave.fulfillment`  | `dave123`     | User  | Fulfillment |
+| `erin.logistics`    | `erin123`     | User  | Logistics   |
+| `frank.logistics`   | `frank123`    | User  | Logistics   |
+
+| Team        | Owns (cluster `demo`)                                                                                                                                  |
+|-------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Orders      | `orders.commands.confirmed`, `orders.commands.provider`, `orders.commands.participant`, `orders.events`, `finance.settlements`                         |
+| Fulfillment | `fulfillment.updates`, `fulfillment.command-replies`, `fulfillment.commands`, `fulfillment.client-updates`, `fulfillment.fast-track`, `platform.events` |
+| Logistics   | `shipments.finance`, `logistics.status`, `orders.commands.provider.v2`, `fulfillment.updates.v2`, `inventory.snapshots.v2`, `inventory.snapshots`, `inventory.production` |
+
+Two pending take requests are seeded too (Fulfillment asks for `orders.events`, Orders for `inventory.production`). Tip: sign in as a team member, for example `alice.orders`, to file a take or handover request, then sign in as `admin` to decide it.
+
+The `kafkatower-seed` service loads the teams, members, owners, history and requests with `config/kafkatower/demo-ownership.sql` once KafkaTower is healthy. The script is idempotent, so running it again changes nothing. The users are defined in `compose.yml` (`APP_SECURITY_JAAS_USERS_<n>_*`); keep the script in step when you change them.
+
+**Local use only.** The demo passwords and the encryption key in `compose.yml` are public. Never reuse them. An admin saving the Ownership settings in the UI overrides `TOPIC_OWNERSHIP_ENABLED`.
+
+To start over with empty data: `docker compose down -v`.

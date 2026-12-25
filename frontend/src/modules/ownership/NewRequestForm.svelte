@@ -79,7 +79,8 @@
 
 <ActionDialog title="New ownership request" confirmLabel="File request" showComment={false} {busy} {error} confirmDisabled={!ready}
               on:cancel={() => dispatch('cancel')} on:confirm={submit}>
-  <div class="field">
+  <div class="grid">
+  <div class="field wide">
     <label for="req-type">Request</label>
     <select id="req-type" name="type" bind:value={type}>
       <option value="TAKE">Take over topics (my team becomes the owner)</option>
@@ -108,6 +109,7 @@
       {#each clusters as c (c)}<option value={c}>{c}</option>{/each}
     </select>
   </div>
+  </div>
   <div class="field">
     <label for="req-all-of">All topics currently owned by a team (instead of picking topics)</label>
     <select id="req-all-of" name="ofTeamId" bind:value={ofTeamId}>
@@ -121,6 +123,8 @@
     <div class="topics">
       {#each shownTopics as name (name)}
         <label class="topic"><input type="checkbox" bind:checked={selected[name]} /> <span translate="no">{name}</span></label>
+      {:else}
+        <span class="muted">No topics to show.</span>
       {/each}
     </div>
   </div>
@@ -128,12 +132,16 @@
     <label for="req-reason">Reason (required, shared by all topics)</label>
     <textarea id="req-reason" name="reason" rows="3" maxlength={MAX_REASON} bind:value={reason}></textarea>
   </div>
-  {#if !ready}<p class="muted">Choose a team, topics (or a team’s topics) and give a reason.</p>{/if}
+  {#if !ready}<p class="muted hint">Choose a team, topics (or a team’s topics) and give a reason.</p>{/if}
 </ActionDialog>
 
 <style>
-  .topics { max-height: 160px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 4px 8px; }
-  .topic { display: flex; align-items: center; gap: 6px; font-size: 12px; font-family: var(--font-mono); }
-  .field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--color-text-secondary); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .wide { grid-column: 1 / -1; }
+  .topics { max-height: 160px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 4px 8px; background: var(--color-surface-sunken); }
+  .topic { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 12px; font-family: var(--font-mono); color: var(--color-text-primary); }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 500; color: var(--color-text-secondary); }
   .muted { color: var(--color-text-muted); font-size: 12px; margin: 0; }
+  .hint { padding: 8px 12px; border-radius: var(--radius-sm); background: var(--color-surface-hover); }
+  @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
 </style>

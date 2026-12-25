@@ -84,16 +84,18 @@
 <section class="card" aria-label="Owners">
   <h4>Owners in {cluster}</h4>
   {#if owners.length === 0}
-    <StateBlock kind="empty" title="No owned topics in this cluster" inline />
+    <div class="own-empty">
+      <StateBlock kind="empty" title="No owned topics in this cluster" message="Assign a team below to give a topic its first owner." inline />
+    </div>
   {:else}
-    <table>
+    <div class="own-table-wrap"><table>
       <thead><tr><th></th><th>Topic</th><th>Owner</th><th>Since</th><th></th></tr></thead>
       <tbody>
         {#each owners as o (o.owner.topic)}
           <tr>
             <td><input type="checkbox" aria-label="Select {o.owner.topic}" bind:checked={selected[o.owner.topic]} /></td>
-            <td translate="no">{o.owner.topic} {#if !o.topicExists}<span class="tag warn">topic no longer exists</span>{/if}</td>
-            <td>{o.owner.teamName}</td>
+            <td class="own-topic" translate="no">{o.owner.topic} {#if !o.topicExists}<span class="tag warn">topic no longer exists</span>{/if}</td>
+            <td><span class="own-chip team">{o.owner.teamName}</span></td>
             <td>{new Date(o.owner.assignedAt).toLocaleString()}</td>
             <td class="row-actions">
               <button type="button" class="btn btn-xs" on:click={() => showHistory(o.owner.topic)}>History</button>
@@ -102,9 +104,9 @@
           </tr>
         {/each}
       </tbody>
-    </table>
+    </table></div>
   {/if}
-  <div class="toolbar">
+  <div class="toolbar own-assign">
     <label for="hist-team">Assign / reassign to</label>
     <select id="hist-team" name="assignTo" bind:value={assignTo}><option value="">Select a team</option>{#each teams as t (t.id)}<option value={t.id}>{t.name}</option>{/each}</select>
     <input aria-label="Another topic to assign" name="manualTopic" autocomplete="off" placeholder="Another topic name (optional)" bind:value={manualTopic} />
@@ -116,14 +118,14 @@
 {#if historyTopic}
   <section class="card" aria-label="History of {historyTopic}">
     <h4>History of <span translate="no">{historyTopic}</span></h4>
-    <table>
+    <div class="own-table-wrap"><table>
       <thead><tr><th>When</th><th>Event</th><th>Team</th><th>Requested by</th><th>Decided by</th><th>Comment</th><th>Request</th></tr></thead>
       <tbody>
         {#each events as e (e.id)}
           <tr>
             <td>{new Date(e.decidedAt).toLocaleString()}</td>
-            <td>{EVENT_LABEL[e.type]}</td>
-            <td>{e.previousTeamName ?? '—'} → {e.teamName ?? '—'}</td>
+            <td><span class="own-badge">{EVENT_LABEL[e.type]}</span></td>
+            <td>{e.previousTeamName ?? '—'} → <span class="own-chip team">{e.teamName ?? '—'}</span></td>
             <td>{e.requesterName ? `${e.requesterName}, ${new Date(e.requestedAt).toLocaleString()}` : '—'}</td>
             <td>{e.approverName}</td>
             <td>{e.comment ?? ''}</td>
@@ -131,7 +133,8 @@
           </tr>
         {/each}
       </tbody>
-    </table>
+    </table></div>
+    {#if events.length === 0}<p class="own-hint">No events recorded for this topic.</p>{/if}
   </section>
 {/if}
 

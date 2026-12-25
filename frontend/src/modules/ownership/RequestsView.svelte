@@ -8,6 +8,7 @@
   import NewRequestForm from './NewRequestForm.svelte';
 
   export let isAdmin = false;
+  export let creating = false;
   const dispatch = createEventDispatcher();
 
   let requests = [];
@@ -17,7 +18,6 @@
   let loading = true;
   let error = null;
   let notice = null;
-  let creating = false;
   let pendingAction = null; // { kind, request, batch, competitors }
   let dialogError = null;
   let busy = false;
@@ -88,11 +88,12 @@
   onMount(load);
 </script>
 
-<div class="toolbar">
+<div class="toolbar own-spread">
   <label class="enable-row"><input type="checkbox" name="waitingForMe" bind:checked={waitingForMe} on:change={load} /> Waiting for me</label>
-  <button type="button" class="btn btn-xs" on:click={() => (oldestFirst = !oldestFirst)}>Age: {oldestFirst ? 'oldest first' : 'newest first'}</button>
-  <button type="button" class="btn btn-xs" on:click={load}>Refresh</button>
-  <button type="button" class="btn btn-sm btn-primary" on:click={() => (creating = true)}>New request</button>
+  <div class="toolbar">
+    <button type="button" class="btn btn-xs" on:click={() => (oldestFirst = !oldestFirst)}>Age: {oldestFirst ? 'oldest first' : 'newest first'}</button>
+    <button type="button" class="btn btn-xs" on:click={load}>Refresh</button>
+  </div>
 </div>
 
 {#if error}<p class="msg error" role="alert">{error}</p>{/if}
@@ -101,36 +102,39 @@
 {#if loading}
   <StateBlock kind="loading" message="Loading requests…" inline />
 {:else if requests.length === 0}
-  <StateBlock kind="empty" title="No pending requests" inline />
+  <div class="own-empty">
+    <StateBlock kind="empty" title="No pending requests"
+                message="Requests to take or hand over topics wait here until an admin decides. Use “New request” to file one." inline />
+  </div>
 {:else}
-  <table>
+  <div class="own-table-wrap"><table>
     <thead>
       <tr><th>Topic</th><th>Request</th><th>Requester</th><th>Reason</th><th>Counterparty</th><th>Age</th><th>Actions</th></tr>
     </thead>
     <tbody>
       {#each shown as r (r.id)}
-        <tr>
+        <tr class:own-aged={r.aged}>
           <td>
-            <span translate="no">{r.cluster} / {r.topic}</span>
+            <span class="own-topic" translate="no">{r.cluster} / {r.topic}</span>
             {#if r.topicExists === false}<span class="tag warn">topic no longer exists</span>{/if}
             {#if r.competing}<span class="tag warn">conflict</span>{/if}
             {#if r.batchId}<span class="tag">batch</span>{/if}
           </td>
           <td>
-            {r.type === 'TAKE' ? 'Take' : 'Handover'} · {r.initiator.name}
+            <span class="own-badge pending">{r.type === 'TAKE' ? 'Take' : 'Handover'}</span> <span class="own-chip team">{r.initiator.name}</span>
             {#if r.initiatorMembers.length}<div class="muted">{r.initiatorMembers.join(', ')}</div>{/if}
           </td>
           <td>{r.requesterName}</td>
           <td>{r.reason}</td>
           <td>
             {#if r.counterparty}
-              {r.counterparty.name}
+              <span class="own-chip team">{r.counterparty.name}</span>
               {#if r.counterpartyMembers.length}<div class="muted">{r.counterpartyMembers.join(', ')}</div>{/if}
               <div class="muted">{positionLabel(r.counterpartyPosition)}</div>
               {#if r.counterpartyPosition?.comment}<div class="muted">“{r.counterpartyPosition.comment}”</div>{/if}
             {:else}<span class="muted">none — straight to admins</span>{/if}
           </td>
-          <td><span class:tag={r.aged} class:warn={r.aged}>{ageLabel(r.ageDays)}</span></td>
+          <td><span class="own-badge" class:aged={r.aged} class:pending={!r.aged} title={r.aged ? 'Waiting for a long time' : ''}>{ageLabel(r.ageDays)}</span></td>
           <td>
             <div class="row-actions">
               {#if isCounterpartyMember(r)}
@@ -153,7 +157,7 @@
         </tr>
       {/each}
     </tbody>
-  </table>
+  </table></div>
 {/if}
 
 {#if creating}

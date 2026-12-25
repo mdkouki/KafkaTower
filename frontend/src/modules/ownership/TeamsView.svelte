@@ -71,22 +71,26 @@
 
   {#if isAdmin}
     <div class="toolbar">
-      <label class="field" for="new-team">New team</label>
+      <label for="new-team">New team</label>
       <input id="new-team" name="newTeam" autocomplete="off" bind:value={newName} placeholder="Team name" />
       <button type="button" class="btn btn-sm btn-primary" disabled={!newName.trim()} on:click={createTeam}>Create</button>
     </div>
   {:else}
-    <p class="muted">The teams you belong to.</p>
+    <p class="own-hint">The teams you belong to.</p>
   {/if}
 
   {#if teams.length === 0}
-    <StateBlock kind="empty" title={isAdmin ? 'No teams yet' : 'You are not in any team'} inline />
+    <div class="own-empty">
+      <StateBlock kind="empty" title={isAdmin ? 'No teams yet' : 'You are not in any team'}
+                  message={isAdmin ? 'Create a team above, then add the users who have signed in.' : 'Ask an admin to add you to a team, or to link a group to it.'} inline />
+    </div>
   {/if}
 
   {#each teams as team (team.id)}
     <section class="card" aria-label="Team {team.name}">
-      <header class="toolbar">
-        <strong>{team.name}</strong>
+      <header class="toolbar own-team-head">
+        <h3 class="own-team-name">{team.name}</h3>
+        <span class="own-chip">{team.members.length} {team.members.length === 1 ? 'member' : 'members'}</span>
         {#if team.noMembers}<span class="tag warn">no members</span>{/if}
         {#if isAdmin}
           <input aria-label="Rename {team.name}" name="rename-{team.id}" autocomplete="off" placeholder="New name"
@@ -96,20 +100,20 @@
         {/if}
       </header>
 
-      <table>
+      <div class="own-table-wrap"><table>
         <thead><tr><th>Member</th><th>Source</th>{#if isAdmin}<th></th>{/if}</tr></thead>
         <tbody>
           {#each team.members as member (member.userId)}
             <tr>
               <td title={member.userId}>{member.displayName}</td>
-              <td>{SOURCE_LABEL[member.source]}</td>
+              <td><span class="own-chip">{SOURCE_LABEL[member.source]}</span></td>
               {#if isAdmin}
                 <td>{#if member.source !== 'GROUP'}<button type="button" class="btn btn-xs btn-ghost" on:click={() => removeMember(team, member)}>Remove</button>{/if}</td>
               {/if}
             </tr>
           {/each}
         </tbody>
-      </table>
+      </table></div>
 
       {#if isAdmin}
         <div class="toolbar">
@@ -125,8 +129,13 @@
           <button type="button" class="btn btn-xs" on:click={() => saveGroups(team)}>Save groups</button>
         </div>
       {:else if team.groups.length > 0}
-        <p class="muted">Linked groups: {team.groups.join(', ')}</p>
+        <p class="own-hint">Linked groups: {#each team.groups as group (group)}<span class="own-chip">{group}</span>{/each}</p>
       {/if}
     </section>
   {/each}
 {/if}
+
+<style>
+  .own-team-head { gap: 10px; }
+  .own-team-name { margin: 0; font-size: 15px; font-weight: 600; color: var(--color-text-primary); margin-right: auto; }
+</style>

@@ -20,7 +20,7 @@
 <div class="overlay" role="presentation" on:click|self={() => dispatch('cancel')}>
   <div class="dialog" role="dialog" aria-modal="true" aria-label={title} use:modal={() => dispatch('cancel')}>
     <h3>{title}</h3>
-    <slot />
+    <div class="body"><slot /></div>
     {#if showComment}
       <div class="field">
         <label for="action-comment">{commentLabel}{commentRequired ? ' (required)' : ' (optional)'}</label>
@@ -38,12 +38,16 @@
 <style>
   .overlay { position: fixed; inset: 0; background: var(--scrim); z-index: var(--z-overlay); display: flex; align-items: center; justify-content: center; }
   .dialog {
-    background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
-    padding: 20px; width: min(520px, 94vw); max-height: 90dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+    background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg);
+    box-shadow: 0 18px 48px var(--scrim);
+    padding: 0; width: min(560px, 94vw); max-height: 90dvh; overflow-y: auto; display: flex; flex-direction: column;
   }
-  h3 { margin: 0; font-size: 15px; font-weight: 600; }
-  .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--color-text-secondary); }
-  textarea { background: var(--color-surface-sunken); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 8px; font-size: 13px; color: var(--color-text-primary); }
-  .buttons { display: flex; justify-content: flex-end; gap: 8px; }
-  .msg.error { background: var(--color-danger-soft); color: var(--color-danger); border: 1px solid var(--color-danger-border); border-radius: 6px; padding: 8px 12px; margin: 0; font-size: 12px; }
+  h3 { margin: 0; padding: 16px 20px; font-size: 15px; font-weight: 600; border-bottom: 1px solid var(--color-border); }
+  .body { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; font-size: 13px; color: var(--color-text-primary); }
+  .body :global(p) { margin: 0; }
+  .body :global(ul) { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--color-text-secondary); }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 500; color: var(--color-text-secondary); padding: 0 20px; }
+  textarea { background: var(--color-surface-sunken); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 8px; font-size: 13px; color: var(--color-text-primary); resize: vertical; }
+  .msg.error { background: var(--color-danger-soft); color: var(--color-danger); border: 1px solid var(--color-danger-border); border-radius: var(--radius-sm); padding: 8px 12px; margin: 12px 20px 0; font-size: 12.5px; }
+  .buttons { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; margin-top: 12px; border-top: 1px solid var(--color-border); background: var(--color-surface-sunken); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 </style>

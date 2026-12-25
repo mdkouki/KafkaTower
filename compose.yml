@@ -136,6 +136,85 @@ services:
 
 
 
+  # ── KafkaTower (demo: ownership on, teams and topic owners seeded) ─────────────
+  # Everything here is for local use only: demo passwords and a fixed encryption key.
+  # Index 0 and 1 repeat the users of application.yml (an indexed list is replaced as a whole);
+  # index 2 and up are the demo team members that config/kafkatower/demo-ownership.sql registers.
+  kafkatower:
+    build:
+      context: .
+    container_name: kafkatower
+    hostname: kafkatower
+    ports:
+      - "127.0.0.1:8089:8089"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      acl-init:
+        condition: service_completed_successfully
+    healthcheck:
+      # "/" is reachable without signing in; the first answer also means Flyway has created the tables.
+      test: ["CMD-SHELL", "curl -fs -o /dev/null http://localhost:8089/ || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      OTEL_COLLECTOR_ENDPOINT: http://phoenix:6006/v1/traces
+      DB_URL: jdbc:postgresql://postgres:5432/kafkatower
+      DB_USER: kafkatower
+      DB_PASSWORD: kafkatower
+      # DEMO ONLY - never reuse this key. Without a key the postgres profile cannot save secrets.
+      KAFKATOWER_ENCRYPTION_KEY: demo-only-encryption-key-do-not-reuse
+      TOPIC_OWNERSHIP_ENABLED: "true"
+      KAFKA_CLUSTERS_DEMO_BOOTSTRAPSERVERS: kafka:29092
+      KAFKA_CLUSTERS_DEMO_SECURITYPROTOCOL: SASL_PLAINTEXT
+      KAFKA_CLUSTERS_DEMO_SASL_MECHANISM: PLAIN
+      KAFKA_CLUSTERS_DEMO_SASL_USERNAME: kafkatower
+      KAFKA_CLUSTERS_DEMO_SASL_PASSWORD: kafkatower-secret
+      APP_SECURITY_JAAS_USERS_0_USERNAME: admin
+      APP_SECURITY_JAAS_USERS_0_PASSWORD: admin123
+      APP_SECURITY_JAAS_USERS_0_ROLE: ADMIN
+      APP_SECURITY_JAAS_USERS_1_USERNAME: user
+      APP_SECURITY_JAAS_USERS_1_PASSWORD: user123
+      APP_SECURITY_JAAS_USERS_1_ROLE: USER
+      APP_SECURITY_JAAS_USERS_2_USERNAME: alice.orders
+      APP_SECURITY_JAAS_USERS_2_PASSWORD: alice123
+      APP_SECURITY_JAAS_USERS_2_ROLE: USER
+      APP_SECURITY_JAAS_USERS_3_USERNAME: bob.orders
+      APP_SECURITY_JAAS_USERS_3_PASSWORD: bob123
+      APP_SECURITY_JAAS_USERS_3_ROLE: USER
+      APP_SECURITY_JAAS_USERS_4_USERNAME: carol.fulfillment
+      APP_SECURITY_JAAS_USERS_4_PASSWORD: carol123
+      APP_SECURITY_JAAS_USERS_4_ROLE: USER
+      APP_SECURITY_JAAS_USERS_5_USERNAME: dave.fulfillment
+      APP_SECURITY_JAAS_USERS_5_PASSWORD: dave123
+      APP_SECURITY_JAAS_USERS_5_ROLE: USER
+      APP_SECURITY_JAAS_USERS_6_USERNAME: erin.logistics
+      APP_SECURITY_JAAS_USERS_6_PASSWORD: erin123
+      APP_SECURITY_JAAS_USERS_6_ROLE: USER
+      APP_SECURITY_JAAS_USERS_7_USERNAME: frank.logistics
+      APP_SECURITY_JAAS_USERS_7_PASSWORD: frank123
+      APP_SECURITY_JAAS_USERS_7_ROLE: USER
+
+  # One-shot: loads the demo teams, members and topic owners once KafkaTower (and so its
+  # database schema) is up. The script is idempotent. Runs once, exits, never restarts.
+  kafkatower-seed:
+    image: postgres:17
+    container_name: kafkatower-seed
+    depends_on:
+      kafkatower:
+        condition: service_healthy
+    restart: "no"
+    environment:
+      PGPASSWORD: kafkatower
+    volumes:
+      - ./config/kafkatower/demo-ownership.sql:/demo-ownership.sql:ro
+    entrypoint: ["psql", "-v", "ON_ERROR_STOP=1", "-h", "postgres", "-U", "kafkatower", "-d", "kafkatower", "-f", "/demo-ownership.sql"]
+
   # ── AKHQ ───────────────────────────────────────────────────────────────────
   akhq:
     image: tchiotludo/akhq:latest

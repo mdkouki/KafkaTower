@@ -1,0 +1,9 @@
+.git
+.idea
+.mvn/repository
+**/target
+**/node_modules
+frontend/node
+backend/kafkatower-app/src/main/resources/static
+**/kafkatower-db*
+**/kafkatower-dev.key
