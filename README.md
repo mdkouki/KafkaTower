@@ -11,6 +11,64 @@ See who can touch what, which topics are alive and whether your consumers keep u
 
 ---
 
+## Quick start with Docker
+
+Want to see it running first? One command builds KafkaTower and starts it with a complete demo environment: a Kafka cluster with three demo applications producing and consuming real traffic, PostgreSQL, AKHQ, VictoriaMetrics, OpenSearch with Fluent Bit, an OpenTelemetry collector and Phoenix. Nothing needs to be installed except Docker.
+
+**You need:** Docker with Compose v2 (`docker compose`), a few GB of memory for Docker (the demo runs 18 services, 4 of them one-shot setup jobs) and the host ports `8089` (KafkaTower), `9092` (Kafka), `5432` (PostgreSQL) and those of the table below free.
+
+```bash
+git clone https://github.com/mdkouki/KafkaTower.git
+cd KafkaTower
+docker compose up -d --build
+```
+
+The first run compiles the backend and the Svelte frontend inside Docker and pulls the images, which takes a few minutes. Later starts take seconds. Watch it come up:
+
+```bash
+docker compose ps                  # kafkatower is ready when its status says "healthy"
+docker compose logs -f kafkatower  # optional: follow the application log
+```
+
+Then open **http://localhost:8089** and sign in:
+
+| Username       | Password   | What you see                                                                 |
+|----------------|------------|------------------------------------------------------------------------------|
+| `admin`        | `admin123` | Everything, plus the **Settings** panel and topic content search             |
+| `alice.orders` | `alice123` | Only the topics her team (Orders) owns; she can file take or handover requests |
+
+The demo has [topic ownership](#topic-ownership-optional) switched on, so a signed-in user who is not an admin sees only the topics owned by their team. `user` / `user123` belongs to no team and sees no topics: start with `admin`. All demo users are listed under [Demo with ownership](#demo-with-ownership).
+
+**Take the 2-minute tour (as `admin`):**
+
+1. **Registry**: pick `User:logistics-service` and open **Details** and **Dependencies**.
+2. **Topics**: browse the topics, open one to see its producers, consumers and consumer-group lag.
+3. **Ownership**: see which team owns which topic and the two seeded take requests.
+4. **Ask the assistant** (the chat): add your LLM under **Settings → LLM** (any OpenAI-compatible endpoint: API key, base URL, model), then ask for example "why is `order-service-group` lagging?". The rest of the console works without an LLM.
+5. Optional, to give the assistant history and logs: under **Settings → Metrics** set `http://victoriametrics:8428`, and under **Settings → OpenSearch** add a connection for the cluster `demo` with URL `http://opensearch:9200` and index `app-logs-kafka`. Inside the container, use the service names above, not `localhost`.
+
+Other parts of the demo, all on `localhost`:
+
+| URL / address                       | What                                                    |
+|-------------------------------------|---------------------------------------------------------|
+| http://localhost:8084               | AKHQ, an alternative Kafka UI                           |
+| http://localhost:3000               | Grafana (`admin` / `admin`)                             |
+| http://localhost:8428               | VictoriaMetrics                                         |
+| http://localhost:9200               | OpenSearch (the broker logs are in `app-logs-kafka`)    |
+| http://localhost:6006               | Phoenix, traces of the assistant's LLM calls            |
+| `localhost:9092`                    | The Kafka broker (SASL/PLAIN, user `admin`, password `admin-secret`) |
+
+Stop and clean up:
+
+```bash
+docker compose down       # stop, keep the data
+docker compose down -v    # stop and delete the data, for a fresh start
+```
+
+**Local use only.** The demo users, the Kafka passwords and the encryption key in `compose.yml` are public. To run KafkaTower from source or against your own clusters, see [Run from source](#run-from-source).
+
+---
+
 ## The assistant: an agent team, not a chatbot
 
 Ask a question in plain language ("why is `orders-consumer` lagging since 14:00?"). A root agent decides which specialists to consult, in any order, chaining their findings when a question needs it. For example, it narrows a timeframe with metrics, then searches the logs inside that window.
@@ -134,7 +192,48 @@ Then upload `scripts/schemas/avro-order.avsc` (Avro) or `scripts/schemas/order.d
 ### And also
 
 - **Multiple clusters:** switch between them from the header.
-- **Sign-in with roles:** content search is restricted to admins.
+- **Sign-in with roles:** sign in with the built-in users, LDAP or OIDC, and let API clients read with a token. Content search is limited to the roles set under **Settings → Security** (admins by default).
+- **Command palette:** `Ctrl+K` / `Cmd+K` opens it to jump to a page or to open Settings, the chat feedback or sign out.
+- **Chat feedback:** rate the assistant's answers with thumbs up or down and review the ratings from the palette (*View Chat Feedback*).
+
+### Topic ownership (optional)
+
+Off by default; switch it on under **Settings → Ownership**. It assigns each topic (cluster + topic name) to at most one team. Teams are sets of users: picked directly by an admin from the users who have signed in at least once, and/or linked to LDAP groups or OIDC group values (the OIDC claim is the configured `adminClaim`; jaas mode has no groups). Group memberships are synced at every login and only ever touch the group-sourced part of a membership.
+
+Any team member can file a **take** or **handover** request (one reason, one or many topics of a cluster; a bulk request creates one independent request per topic). The counterparty team (the current owner for a take, the receiving team for a handover) states its position; a rejection needs a comment and blocks admin approval, and an admin makes the final decision. Approving a request supersedes the competing pending requests on the topic. Admins can also assign, reassign, clear or purge owners directly. Requests, decisions, comments and history events are append-only.
+
+**Ownership also decides who sees a topic.** While the feature is on, admins see every topic; any other user sees only the topics owned by one of their teams, and a user in no team sees none. A topic a user may not see looks exactly like a topic that does not exist. This applies to the topic list, details and consumer-group lag, to consumer groups (their other topics are dropped), to the topic names in the registry's ACL views and dependency graph, to topic content and stored schemas, and to the assistant: it runs with the rights of the user who asks, so its Kafka, registry and ownership tools return only that user's topics. The exception is the list of topic names offered when filing a take request, which shows every name so a team can claim a topic it does not own yet. The metrics and log specialists are not filtered. Switching the feature off lifts every restriction and keeps all data.
+
+Owners can also be read by API tokens at `GET /api/v1/ownership/owner?cluster=&topic=` and `GET /api/v1/ownership/team-topics?team=[&cluster=]`, and by the assistant through the tools `whoOwnsTopic` and `topicsOfTeam`.
+
+Optional properties: `topic-ownership.aging-threshold-days` (default 14, pending requests older than this are highlighted) and `topic-ownership.csv-max-rows` (default 10000, cap of the archive CSV export). The reason is limited to 1000 characters.
+
+#### Demo with ownership
+
+The [Quick start](#quick-start-with-docker) builds and starts KafkaTower at **http://localhost:8089** with ownership already enabled, the Kafka cluster `demo` already defined, and three teams that own the demo topics. Nothing needs to be set up: sign in and open **Ownership**. Because ownership restricts what non-admins see, sign in as `admin` to see every topic, or as a team member to see that team's topics. The LLM is not configured; set it under *Settings → LLM* if you want the assistant. The port is bound to `127.0.0.1` only, so the demo is reachable from this machine only.
+
+| Username            | Password      | Role  | Team        |
+|---------------------|---------------|-------|-------------|
+| `admin`             | `admin123`    | Admin | none        |
+| `user`              | `user123`     | User  | none        |
+| `alice.orders`      | `alice123`    | User  | Orders      |
+| `bob.orders`        | `bob123`      | User  | Orders      |
+| `carol.fulfillment` | `carol123`    | User  | Fulfillment |
+| `dave.fulfillment`  | `dave123`     | User  | Fulfillment |
+| `erin.logistics`    | `erin123`     | User  | Logistics   |
+| `frank.logistics`   | `frank123`    | User  | Logistics   |
+
+| Team        | Owns (cluster `demo`)                                                                                                                                  |
+|-------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Orders      | `orders.commands.confirmed`, `orders.commands.provider`, `orders.commands.participant`, `orders.events`, `finance.settlements`                         |
+| Fulfillment | `fulfillment.updates`, `fulfillment.command-replies`, `fulfillment.commands`, `fulfillment.client-updates`, `fulfillment.fast-track`, `platform.events` |
+| Logistics   | `shipments.finance`, `logistics.status`, `orders.commands.provider.v2`, `fulfillment.updates.v2`, `inventory.snapshots.v2`, `inventory.snapshots`, `inventory.production` |
+
+Two pending take requests are seeded too (Fulfillment asks for `orders.events`, Orders for `inventory.production`). Tip: sign in as a team member, for example `alice.orders`, to file a take or handover request, then sign in as `admin` to decide it.
+
+The `kafkatower-seed` service loads the teams, members, owners, history and requests with `config/kafkatower/demo-ownership.sql` once KafkaTower is healthy. The script is idempotent, so running it again changes nothing. The users are defined in `compose.yml` (`APP_SECURITY_JAAS_USERS_<n>_*`); keep the script in step when you change them.
+
+**Local use only.** The demo passwords and the encryption key in `compose.yml` are public. Never reuse them. An admin saving the Ownership settings in the UI overrides `TOPIC_OWNERSHIP_ENABLED`.
 
 ---
 
@@ -144,37 +243,43 @@ A Maven reactor of six modules; the app wires the specialists in, and each one c
 
 | Module | Role |
 |--------|------|
-| `kafkatower-app` | Spring Boot app, root agent, chat API, serves the frontend |
-| `kafkatower-common` | Security, shared agent plumbing: audit, guardrails, streaming, the `MetricsBackend` PromQL client |
+| `kafkatower-app` | The only executable: Spring Boot app, root agent, chat API, serves the frontend |
+| `kafkatower-common` | Security, topic-access interface, shared agent plumbing: audit, guardrails, streaming, the `MetricsBackend` PromQL client |
+| `kafkatower-offload` | Standalone library that keeps long tool results out of the LLM context (see [docs/large-collections.md](docs/large-collections.md)) |
 | `kafkatower-kafka` | `KafkaInvestigator` and the AdminClient tools |
 | `kafkatower-metrics` | `KafkaMetricsInspector`, metrics catalog and playbooks |
 | `kafkatower-log` | `KafkaLogInspector` and the OpenSearch tools |
-| `kafkatower-registry` | ACL registry, dependency graph, topic content search (Flyway-managed DB) |
+| `kafkatower-registry` | `KafkaRegistryInspector`, ACL registry, topic graph and dependency graph (Flyway-managed DB) |
+| `kafkatower-content` | Topic content search and stored Avro and protobuf schemas |
+| `kafkatower-ownership` | Optional topic ownership: teams, take and handover requests, topic access rules |
 
-The frontend is Svelte (`frontend/`), split into a core and one module per specialist.
+The frontend is Svelte (`frontend/`): a core (shell, chat, settings) and one page per feature (registry, topics, ownership).
 
 ---
 
-## Getting started
+## Run from source
+
+Use this to develop KafkaTower or to point it at your own clusters. To only try it, the [Quick start](#quick-start-with-docker) is faster.
 
 ### Prerequisites
 
 - Java 21
 - Maven 3.9+ (Node is downloaded automatically during the build)
-- Docker, for the local demo environment
-- A Prometheus-compatible metrics store for the metrics specialist (VictoriaMetrics in the demo; set its URL under *Settings → Metrics*)
+- Docker, only if you want the demo environment as a backend
+- A Kafka cluster to look at (the demo one, or your own, added under *Settings → Kafka*)
+- Optional: a Prometheus-compatible metrics store for the metrics specialist, set under *Settings → Metrics*, and OpenSearch for the log specialist, set under *Settings → OpenSearch*
 - Nothing for KafkaTower's own data by default: it uses a file-based H2 database next to the jar. For PostgreSQL (the `postgres` service in `compose.yml` matches the defaults), use the `postgres` profile
 - An LLM endpoint for the assistant (OpenAI-compatible: API key, base URL and model). It is configured in the UI, see step 5
 
-### 1. Start the demo environment (optional)
+### 1. Start a demo backend (optional)
 
-`compose.yml` brings up PostgreSQL, Kafka with demo applications, AKHQ, VictoriaMetrics, OpenSearch with Fluent Bit, an OpenTelemetry collector, Phoenix and a ready-to-use KafkaTower (see [Demo with ownership](#demo-with-ownership)), so every specialist has something to query:
+`compose.yml` also works as a backend for a KafkaTower you run yourself. Start PostgreSQL, the Kafka cluster with its demo applications and the observability services, but not the containerised KafkaTower, so port 8089 stays free:
 
 ```bash
-docker compose up -d
+docker compose up -d postgres kafka acl-init order-service fulfillment-service logistics-service victoriametrics kafka-exporter kminion
 ```
 
-KafkaTower itself is then at **http://localhost:8089**; nothing needs to be set up. To run it from source instead, skip the `kafkatower` and `kafkatower-seed` services (`docker compose up -d postgres kafka acl-init`) so port 8089 stays free.
+Docker starts the services these depend on (topic creation, Fluent Bit and OpenSearch) as well. Then add the cluster under *Settings → Kafka* once KafkaTower runs (step 5): name `demo`, bootstrap servers `localhost:9092`, security **SASL** with mechanism `PLAIN`, user `kafkatower`, password `kafkatower-secret`. VictoriaMetrics is at `http://localhost:8428` and OpenSearch at `http://localhost:9200` (index `app-logs-kafka`).
 
 Prefer Prometheus to VictoriaMetrics? `docker compose --profile prometheus up -d prometheus`, then point the app at `http://localhost:9090` under *Settings → Metrics* (see step 5), or start it with `AGENT_METRICS_URL=http://localhost:9090`.
 
@@ -184,7 +289,7 @@ Prefer Prometheus to VictoriaMetrics? `docker compose --profile prometheus up -d
 ./build.sh
 ```
 
-`build.sh` is a thin wrapper around `mvn clean package` that uses a project-local Maven repository. You can run plain `mvn clean package` instead.
+`build.sh` runs `mvn clean package` with a clean Maven settings file and a project-local Maven repository (`.mvn/repository`), so a machine-wide `~/.m2` cannot interfere. It builds the frontend, compiles every module and runs the tests. For a faster build without tests: `./build.sh clean package -DskipTests`. Any other arguments are passed to Maven, for example `./build.sh test`.
 
 ### 3. Run
 
@@ -221,7 +326,6 @@ Admins configure the Kafka clusters and the integrations from **Settings** (bott
 | **Kafka** | One entry per cluster: name, bootstrap servers and the security type: **None**, **mTLS** (keystore, truststore, passwords) or **SASL** (PLAIN, SCRAM-SHA-256 or SCRAM-SHA-512, optionally over TLS) | Connects to the brokers with these settings and asks for the cluster nodes. It reports missing certificate files, TLS or authentication failures, and a wrong security type for the listener |
 | **OpenSearch** | Enable toggle, one connection per Kafka cluster (name, URL, index or pattern, user, password), default cluster | Calls `_cluster/health` on every cluster, then `<index>/_count` for its index. Skipped while the toggle is off |
 | **Metrics** | Prometheus-compatible URL (VictoriaMetrics, Prometheus, Thanos, Mimir), bearer token or basic auth, tenant | Queries `/api/v1/labels` with the given credentials |
-
 | **Security** | Sign-in mode (jaas, ldap, oidc), topic-content roles, API clients, LDAP and OIDC parameters | Shape checks, plus a real LDAP bind or a call to the OIDC key endpoint for the selected mode |
 | **Agent** | Max review rounds, slow-LLM-call threshold | Range checks |
 | **Tracing** | OTLP endpoint and auth header | Connects to the endpoint |
@@ -248,42 +352,3 @@ Keep the key out of the database and its backups, and do not change it: secrets 
 KafkaTower is free to use, modify and redistribute, including commercially, under the [Apache License 2.0](LICENSE).
 
 If you reuse the code, credit the original project: keep the [LICENSE](LICENSE) and the [NOTICE](NOTICE) file (or its attribution text) with your copy, and mark any files you changed. A link back to [github.com/mdkouki/KafkaTower](https://github.com/mdkouki/KafkaTower) is appreciated.
-
-### Topic ownership (optional)
-
-Off by default; switch it on under **Settings → Ownership**. It assigns each topic (cluster + topic name) to at most one team. Teams are sets of users: picked directly by an admin from the users who have signed in at least once, and/or linked to LDAP groups or OIDC group values (the OIDC claim is the configured `adminClaim`; jaas mode has no groups). Group memberships are synced at every login and only ever touch the group-sourced part of a membership.
-
-Any team member can file a **take** or **handover** request (one reason, one or many topics of a cluster; a bulk request creates one independent request per topic). The counterparty team (the current owner for a take, the receiving team for a handover) states its position; a rejection needs a comment and blocks admin approval, and an admin makes the final decision. Approving a request supersedes the competing pending requests on the topic. Admins can also assign, reassign, clear or purge owners directly. Requests, decisions, comments and history events are append-only.
-
-Ownership is informational: it grants and restricts nothing. Read access goes through one lookup service, also exposed read-only to API tokens at `GET /api/v1/ownership/owner?cluster=&topic=` and `GET /api/v1/ownership/team-topics?team=[&cluster=]`, and to the assistant as the tools `whoOwnsTopic` and `topicsOfTeam`. Switching the feature off keeps all data.
-
-Optional properties: `topic-ownership.aging-threshold-days` (default 14, pending requests older than this are highlighted) and `topic-ownership.csv-max-rows` (default 10000, cap of the archive CSV export). The reason is limited to 1000 characters.
-
-#### Demo with ownership
-
-`docker compose up -d` builds and starts KafkaTower at **http://localhost:8089** with ownership already enabled, the Kafka cluster `demo` already defined, and three teams that own the demo topics. Nothing needs to be set up: sign in and open **Ownership**. The LLM is not configured; set it under *Settings → LLM* if you want the assistant. The port is bound to `127.0.0.1` only, so the demo is reachable from this machine only.
-
-| Username            | Password      | Role  | Team        |
-|---------------------|---------------|-------|-------------|
-| `admin`             | `admin123`    | Admin | none        |
-| `user`              | `user123`     | User  | none        |
-| `alice.orders`      | `alice123`    | User  | Orders      |
-| `bob.orders`        | `bob123`      | User  | Orders      |
-| `carol.fulfillment` | `carol123`    | User  | Fulfillment |
-| `dave.fulfillment`  | `dave123`     | User  | Fulfillment |
-| `erin.logistics`    | `erin123`     | User  | Logistics   |
-| `frank.logistics`   | `frank123`    | User  | Logistics   |
-
-| Team        | Owns (cluster `demo`)                                                                                                                                  |
-|-------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Orders      | `orders.commands.confirmed`, `orders.commands.provider`, `orders.commands.participant`, `orders.events`, `finance.settlements`                         |
-| Fulfillment | `fulfillment.updates`, `fulfillment.command-replies`, `fulfillment.commands`, `fulfillment.client-updates`, `fulfillment.fast-track`, `platform.events` |
-| Logistics   | `shipments.finance`, `logistics.status`, `orders.commands.provider.v2`, `fulfillment.updates.v2`, `inventory.snapshots.v2`, `inventory.snapshots`, `inventory.production` |
-
-Two pending take requests are seeded too (Fulfillment asks for `orders.events`, Orders for `inventory.production`). Tip: sign in as a team member, for example `alice.orders`, to file a take or handover request, then sign in as `admin` to decide it.
-
-The `kafkatower-seed` service loads the teams, members, owners, history and requests with `config/kafkatower/demo-ownership.sql` once KafkaTower is healthy. The script is idempotent, so running it again changes nothing. The users are defined in `compose.yml` (`APP_SECURITY_JAAS_USERS_<n>_*`); keep the script in step when you change them.
-
-**Local use only.** The demo passwords and the encryption key in `compose.yml` are public. Never reuse them. An admin saving the Ownership settings in the UI overrides `TOPIC_OWNERSHIP_ENABLED`.
-
-To start over with empty data: `docker compose down -v`.
